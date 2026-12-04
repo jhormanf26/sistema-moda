@@ -129,7 +129,7 @@
                         <table class="table table-striped mb-0" id="tablaVariantes">
                             <thead class="table-light">
                                 <tr>
-                                    <th style="width: 25%;">Talla / Presentación <span class="text-muted fw-normal small">(Opcional)</span></th>
+                                    <th style="width: 25%;">Tono / Variante <span class="text-muted fw-normal small">(Opcional)</span></th>
                                     <th style="width: 25%;">Color / Detalle <span class="text-muted fw-normal small">(Opcional)</span></th>
                                     <th style="width: 20%;">Stock Inicial <span class="text-danger">*</span></th>
                                     <th style="width: 20%;">Cód. Barras (Opcional)</th>

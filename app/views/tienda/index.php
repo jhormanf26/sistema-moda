@@ -337,7 +337,7 @@ if (!function_exists('formatearCOP')) {
                 </div>
                 <div>
                     <div class="font-headline font-bold text-xs text-slate-900">Pago Flexible</div>
-                    <div class="text-[11px] text-slate-500">Contra entrega, Yape/Plin o tarjeta</div>
+                    <div class="text-[11px] text-slate-500">Contra entrega, Consignación</div>
                 </div>
             </div>
             <div class="flex items-center gap-3 p-2">

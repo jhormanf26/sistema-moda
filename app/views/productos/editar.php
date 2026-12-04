@@ -159,7 +159,7 @@
                         <table class="table table-striped mb-0 align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th style="width: 35%;">Variante (Talla / Presentación / Detalle)</th>
+                                    <th style="width: 35%;">Tono / Variante</th>
                                     <th style="width: 25%;">Stock Actual</th>
                                     <th style="width: 40%;">Código de Barras</th>
                                 </tr>

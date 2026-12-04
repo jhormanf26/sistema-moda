@@ -160,7 +160,7 @@
             </div>
             <div class="modal-body p-0">
                 <table class="table table-striped mb-0 text-center">
-                    <thead class="table-light"><tr><th>Talla</th><th>Color</th><th>Stock</th></tr></thead>
+                    <thead class="table-light"><tr><th>Tono / Variante</th><th>Color</th><th>Stock</th></tr></thead>
                     <tbody id="cuerpoTablaVariantes"></tbody>
                 </table>
             </div>
