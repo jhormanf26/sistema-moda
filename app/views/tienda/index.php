@@ -1,3 +1,18 @@
+<?php
+if (!function_exists('formatearCOP')) {
+    /**
+     * Formatea un monto numérico como Peso Colombiano (COP) con separador de miles por punto.
+     *
+     * @param float|int|string|null $monto Valor monetario a formatear.
+     * @return string Monto formateado sin decimales (ej. '14.500').
+     */
+    function formatearCOP($monto): string
+    {
+        if ($monto === null || $monto === '') return '0';
+        return number_format((float)$monto, 0, ',', '.');
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="es" class="scroll-smooth">
 <head>
@@ -147,7 +162,7 @@
                     </div>
                     <div class="hidden sm:flex flex-col text-left leading-tight">
                         <span class="text-[11px] font-medium text-slate-500">Mi Carrito</span>
-                        <span id="cart-badge-total" class="font-headline font-extrabold text-sm text-slate-900"><?= $empresa['moneda'] ?? 'S/' ?> 0.00</span>
+                        <span id="cart-badge-total" class="font-headline font-extrabold text-sm text-slate-900"><?= $empresa['moneda'] ?? '$' ?> 0</span>
                     </div>
                 </button>
             </div>
@@ -179,9 +194,36 @@
 
     <!-- CONTENIDO PRINCIPAL -->
     <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-8 py-6 space-y-8 flex-1">
+        <?php
+        /**
+         * Genera el botón reutilizable para minimizar o expandir una sección de la tienda.
+         *
+         * @param string $sectionId Identificador único de la sección (ej. 'sec-hero').
+         * @return string HTML del botón de control.
+         */
+        if (!function_exists('renderToggleSeccionBtn')) {
+            function renderToggleSeccionBtn(string $sectionId): string
+            {
+                $safeId = htmlspecialchars($sectionId, ENT_QUOTES, 'UTF-8');
+                return '<button type="button" onclick="toggleSeccion(\'' . $safeId . '\', this)" data-section-btn="' . $safeId . '" aria-expanded="true" aria-controls="body-' . $safeId . '" title="Minimizar o expandir sección" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-purple-50 text-slate-600 hover:text-[#c267de] border border-slate-200/80 hover:border-purple-200 text-[11px] font-semibold transition-all flex-shrink-0">'
+                    . '<span class="material-symbols-outlined text-[16px] toggle-icon">expand_less</span>'
+                    . '<span class="toggle-label">Minimizar</span>'
+                    . '</button>';
+            }
+        }
+        ?>
 
+        <?php if (empty($_GET['cat'])): ?>
         <!-- 1. HERO BENTO BANNER (BEAUTY & ACCESSORIES) -->
-        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <section id="sec-hero" class="space-y-3">
+            <div class="flex items-center justify-between bg-white rounded-2xl px-4 py-2.5 border border-slate-200/80 shadow-xs">
+                <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-[#c267de]">auto_awesome</span>
+                    <span class="font-headline font-bold text-xs sm:text-sm text-slate-800">Beauty & Accesorios de Tendencia</span>
+                </div>
+                <?= renderToggleSeccionBtn('sec-hero') ?>
+            </div>
+            <div id="body-sec-hero" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             <!-- Banner Principal -->
             <div class="lg:col-span-8 bg-gradient-to-br from-slate-950 via-rose-950/40 to-slate-900 text-white rounded-3xl p-6 sm:p-10 flex flex-col justify-between shadow-xl relative overflow-hidden group border border-rose-900/30">
                 <!-- SVG Grid Backdrop -->
@@ -220,7 +262,7 @@
                     <div class="space-y-2 relative z-10">
                         <span class="bg-rose-900 text-white font-bold text-[10px] uppercase px-2.5 py-0.5 rounded">Tendencia Beauty</span>
                         <h3 class="font-headline font-bold text-slate-900 text-lg group-hover:text-rose-600 transition-colors">
-                            Maquillaje & Skincare
+                            Maquillaje & Cuidado Facial
                         </h3>
                         <p class="text-slate-600 text-xs">
                             Paletas de sombras, labiales, sueros faciales, cosmetiqueras y cuidado personal.
@@ -257,10 +299,20 @@
                     </div>
                 </div>
             </div>
+            </div>
         </section>
+        <?php endif; ?>
 
         <!-- 2. BARRA DE BENEFICIOS / VALORES BEAUTY -->
-        <section class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-sm grid grid-cols-2 md:grid-cols-4 gap-4">
+        <section id="sec-beneficios" class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-[#c267de]">verified</span>
+                    <span class="font-headline font-bold text-xs sm:text-sm text-slate-800">Beneficios de tu Compra</span>
+                </div>
+                <?= renderToggleSeccionBtn('sec-beneficios') ?>
+            </div>
+            <div id="body-sec-beneficios" class="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div class="flex items-center gap-3 p-2">
                 <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center flex-shrink-0">
                     <span class="material-symbols-outlined text-[22px]">local_shipping</span>
@@ -297,50 +349,23 @@
                     <div class="text-[11px] text-slate-500">Atención personalizada directa</div>
                 </div>
             </div>
-        </section>
-
-        <!-- 3. REJILLA DE CATEGORÍAS RÁPIDAS -->
-        <section class="space-y-4">
-            <div class="flex items-end justify-between">
-                <div>
-                    <span class="text-xs font-bold text-[#c267de] uppercase tracking-wider">Explora el catálogo</span>
-                    <h2 class="font-headline font-extrabold text-xl sm:text-2xl text-slate-900">Categorías Destacadas</h2>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                <?php foreach ($categorias as $index => $cat): ?>
-                    <a href="<?= BASE_URL ?>/tienda?cat=<?= $cat['id'] ?>" class="bg-white hover:bg-purple-50/50 border border-slate-200/80 hover:border-purple-300 rounded-2xl p-4 text-center shadow-sm hover:shadow-md transition-all flex flex-col items-center group">
-                        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-800 group-hover:bg-[#c267de] group-hover:text-white transition-all flex items-center justify-center mb-3">
-                            <span class="material-symbols-outlined text-[28px]">
-                                <?php 
-                                    $icons = ['category', 'edit_note', 'build', 'cable', 'home', 'cookie', 'soap', 'style', 'local_mall'];
-                                    echo $icons[$index % count($icons)];
-                                ?>
-                            </span>
-                        </div>
-                        <span class="font-headline font-bold text-xs text-slate-800 group-hover:text-[#c267de] transition-colors line-clamp-1">
-                            <?= htmlspecialchars($cat['nombre']) ?>
-                        </span>
-                        <span class="text-[11px] text-slate-500 mt-0.5"><?= $cat['total_productos'] ?? 0 ?> productos</span>
-                    </a>
-                <?php endforeach; ?>
             </div>
         </section>
 
         <!-- 3.5 SECCIÓN DE COMBOS & PACKS PROMOCIONALES -->
         <?php if (!empty($combos)): ?>
         <section id="combos" class="space-y-4 pt-2">
-            <div class="flex items-end justify-between border-b border-rose-100 pb-3">
+            <div class="flex items-end justify-between gap-2 border-b border-rose-100 pb-3">
                 <div>
                     <span class="text-xs font-bold text-rose-600 uppercase tracking-wider flex items-center gap-1">
                         <span class="material-symbols-outlined text-[16px]">auto_awesome</span> Ahorro & Ofertas Especiales
                     </span>
                     <h2 class="font-headline font-extrabold text-xl sm:text-2xl text-slate-900">Combos & Packs Promocionales 🎁</h2>
                 </div>
+                <?= renderToggleSeccionBtn('sec-combos') ?>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div id="body-sec-combos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <?php foreach ($combos as $combo): ?>
                     <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between relative overflow-hidden group">
                         
@@ -408,11 +433,11 @@
                                 <div class="text-[10px] text-slate-400 font-bold uppercase">Precio Especial</div>
                                 <div class="flex items-baseline gap-1.5">
                                     <span class="font-headline font-extrabold text-2xl text-rose-600">
-                                        <?= $empresa['moneda'] ?? '$' ?> <?= number_format($combo['precio'], 2) ?>
+                                        <?= $empresa['moneda'] ?? '$' ?> <?= formatearCOP($combo['precio']) ?>
                                     </span>
                                     <?php if ($combo['ahorro'] > 0): ?>
                                         <span class="text-xs text-slate-400 line-through">
-                                            <?= $empresa['moneda'] ?? '$' ?> <?= number_format($combo['precio_original_total'], 2) ?>
+                                            <?= $empresa['moneda'] ?? '$' ?> <?= formatearCOP($combo['precio_original_total']) ?>
                                         </span>
                                     <?php endif; ?>
                                 </div>
@@ -429,27 +454,39 @@
                     </div>
                 <?php endforeach; ?>
             </div>
+            </div>
         </section>
         <?php endif; ?>
 
         <!-- 4. SECCIÓN CATÁLOGO DE PRODUCTOS -->
         <section id="catalogo" class="space-y-6 pt-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-                <div>
-                    <span class="text-xs font-bold text-[#c267de] uppercase tracking-wider">Productos Disponibles</span>
-                    <h2 class="font-headline font-extrabold text-2xl text-slate-900">
-                        <?= !empty($_GET['cat']) ? 'Filtrado por Categoría' : 'Catálogo General' ?>
-                    </h2>
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <span class="text-xs font-bold text-[#c267de] uppercase tracking-wider">Productos Disponibles</span>
+                        <h2 class="font-headline font-extrabold text-2xl text-slate-900">
+                            <?= !empty($_GET['cat']) ? 'Filtrado por Categoría' : 'Catálogo General' ?>
+                        </h2>
+                    </div>
+                    <div class="sm:hidden">
+                        <?= renderToggleSeccionBtn('sec-catalogo') ?>
+                    </div>
                 </div>
 
-                <!-- Buscador rápido en vivo -->
-                <div class="relative w-full sm:w-72">
-                    <span class="material-symbols-outlined absolute left-3 top-2.5 text-slate-400 text-[18px]">search</span>
-                    <input type="text" id="live-search" placeholder="Filtrar productos..." onkeyup="filtrarProductosEnVivo()" class="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#c267de] shadow-sm">
+                <!-- Buscador rápido en vivo y botón minimizar -->
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <div class="relative flex-1 sm:w-72">
+                        <span class="material-symbols-outlined absolute left-3 top-2.5 text-slate-400 text-[18px]">search</span>
+                        <input type="text" id="live-search" placeholder="Filtrar productos..." onkeyup="filtrarProductosEnVivo()" class="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#c267de] shadow-sm">
+                    </div>
+                    <div class="hidden sm:block">
+                        <?= renderToggleSeccionBtn('sec-catalogo') ?>
+                    </div>
                 </div>
             </div>
 
             <!-- Grid de Productos -->
+            <div id="body-sec-catalogo">
             <?php if (empty($productos)): ?>
                 <div class="bg-white rounded-3xl p-12 text-center border border-slate-200 space-y-4">
                     <span class="material-symbols-outlined text-6xl text-slate-300">inventory_2</span>
@@ -532,7 +569,7 @@
                                 <!-- Precio -->
                                 <div class="mt-3 flex items-baseline gap-2">
                                     <span class="font-headline font-extrabold text-xl text-[#c267de]">
-                                        <?= $empresa['moneda'] ?? 'S/' ?> <?= number_format($p['precio_venta'], 2) ?>
+                                        <?= $empresa['moneda'] ?? '$' ?> <?= formatearCOP($p['precio_venta']) ?>
                                     </span>
                                 </div>
                             </div>
@@ -558,6 +595,37 @@
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
+            </div>
+        </section>
+
+        <!-- REJILLA DE CATEGORÍAS RÁPIDAS -->
+        <section id="sec-categorias" class="space-y-4 pt-4">
+            <div class="flex items-end justify-between gap-2">
+                <div>
+                    <span class="text-xs font-bold text-[#c267de] uppercase tracking-wider">Explora el catálogo</span>
+                    <h2 class="font-headline font-extrabold text-xl sm:text-2xl text-slate-900">Categorías Destacadas</h2>
+                </div>
+                <?= renderToggleSeccionBtn('sec-categorias') ?>
+            </div>
+
+            <div id="body-sec-categorias" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                <?php foreach ($categorias as $index => $cat): ?>
+                    <a href="<?= BASE_URL ?>/tienda?cat=<?= $cat['id'] ?>" class="bg-white hover:bg-purple-50/50 border border-slate-200/80 hover:border-purple-300 rounded-2xl p-4 text-center shadow-sm hover:shadow-md transition-all flex flex-col items-center group">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-800 group-hover:bg-[#c267de] group-hover:text-white transition-all flex items-center justify-center mb-3">
+                            <span class="material-symbols-outlined text-[28px]">
+                                <?php 
+                                    $icons = ['category', 'edit_note', 'build', 'cable', 'home', 'cookie', 'soap', 'style', 'local_mall'];
+                                    echo $icons[$index % count($icons)];
+                                ?>
+                            </span>
+                        </div>
+                        <span class="font-headline font-bold text-xs text-slate-800 group-hover:text-[#c267de] transition-colors line-clamp-1">
+                            <?= htmlspecialchars($cat['nombre']) ?>
+                        </span>
+                        <span class="text-[11px] text-slate-500 mt-0.5"><?= $cat['total_productos'] ?? 0 ?> productos</span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
         </section>
     </main>
 
@@ -636,7 +704,7 @@
         <div class="p-4 border-t border-slate-200 bg-slate-50 space-y-3">
             <div class="flex justify-between items-center text-sm font-semibold text-slate-800">
                 <span>Total a Pagar:</span>
-                <span id="cart-drawer-total" class="font-headline font-extrabold text-lg text-[#c267de]"><?= $empresa['moneda'] ?? 'S/' ?> 0.00</span>
+                <span id="cart-drawer-total" class="font-headline font-extrabold text-lg text-[#c267de]"><?= $empresa['moneda'] ?? '$' ?> 0</span>
             </div>
 
             <button onclick="enviarPedidoWhatsapp()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-headline font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-md">
@@ -661,9 +729,20 @@
 
     <!-- JAVASCRIPT LÓGICA DE TIENDA & CARRITO -->
     <script>
-        const MONEDA = '<?= $empresa['moneda'] ?? "S/" ?>';
+        const MONEDA = '<?= $empresa['moneda'] ?? "$" ?>';
         const TELEFONO_WHATSAPP = '<?= preg_replace('/[^0-9]/', '', $empresa['telefono'] ?? "525512345678") ?>';
         const BASE_URL_APP = '<?= BASE_URL ?>';
+
+        /**
+         * Formatea un monto numérico como Peso Colombiano (COP) con separación de miles por punto.
+         * @param {number|string} monto Valor a formatear.
+         * @returns {string} Monto formateado sin decimales (ej. '14.500').
+         */
+        function formatCOP(monto) {
+            if (monto === null || monto === undefined || monto === '') return '0';
+            const num = Math.round(parseFloat(monto) || 0);
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
 
         let carrito = JSON.parse(localStorage.getItem('tienda_carrito') || '[]');
         let varianteActual = null;
@@ -742,8 +821,8 @@
             const totalMonto = carrito.reduce((sum, item) => sum + (item.precio * item.cantidad), 0);
 
             document.getElementById('cart-badge-count').innerText = totalItems;
-            document.getElementById('cart-badge-total').innerText = `${MONEDA} ${totalMonto.toFixed(2)}`;
-            document.getElementById('cart-drawer-total').innerText = `${MONEDA} ${totalMonto.toFixed(2)}`;
+            document.getElementById('cart-badge-total').innerText = `${MONEDA} ${formatCOP(totalMonto)}`;
+            document.getElementById('cart-drawer-total').innerText = `${MONEDA} ${formatCOP(totalMonto)}`;
 
             const container = document.getElementById('cart-items-container');
             if (carrito.length === 0) {
@@ -763,7 +842,7 @@
                         <img src="${imgRuta}" class="w-14 h-14 object-cover rounded-lg bg-white border">
                         <div class="flex-1 min-w-0">
                             <h4 class="text-xs font-semibold text-slate-800 truncate">${item.nombre}</h4>
-                            <div class="text-xs text-[#c267de] font-bold">${MONEDA} ${item.precio.toFixed(2)}</div>
+                            <div class="text-xs text-[#c267de] font-bold">${MONEDA} ${formatCOP(item.precio)}</div>
                             <div class="flex items-center gap-2 mt-1">
                                 <button onclick="cambiarCantidad('${item.key}', -1)" class="w-5 h-5 bg-slate-200 rounded flex items-center justify-center text-xs font-bold">-</button>
                                 <span class="text-xs font-bold">${item.cantidad}</span>
@@ -801,9 +880,9 @@
             carrito.forEach(item => {
                 const sub = item.precio * item.cantidad;
                 total += sub;
-                mensaje += `• ${item.nombre} x${item.cantidad} - ${MONEDA} ${sub.toFixed(2)}\n`;
+                mensaje += `• ${item.nombre} x${item.cantidad} - ${MONEDA} ${formatCOP(sub)}\n`;
             });
-            mensaje += `\n*TOTAL:* ${MONEDA} ${total.toFixed(2)}\n\n`;
+            mensaje += `\n*TOTAL:* ${MONEDA} ${formatCOP(total)}\n\n`;
             mensaje += `Por favor confirmen disponibilidad y métodos de entrega. ¡Gracias!`;
 
             const url = `https://api.whatsapp.com/send?phone=${TELEFONO_WHATSAPP}&text=${encodeURIComponent(mensaje)}`;
@@ -885,7 +964,7 @@
                                 <div class="space-y-2">
                                     <span class="text-xs font-bold text-[#c267de] uppercase">${p.categoria_nombre || 'General'}</span>
                                     <h3 class="font-headline font-bold text-xl text-slate-900">${p.nombre}</h3>
-                                    <div class="font-headline font-extrabold text-2xl text-[#c267de]">${MONEDA} ${parseFloat(p.precio_venta).toFixed(2)}</div>
+                                    <div class="font-headline font-extrabold text-2xl text-[#c267de]">${MONEDA} ${formatCOP(p.precio_venta)}</div>
                                     <p class="text-xs text-slate-600 leading-relaxed">${p.descripcion || 'Sin descripción adicional.'}</p>
                                     ${variantesHTML}
                                 </div>
@@ -919,8 +998,40 @@
             });
         }
 
+        function toggleSeccion(sectionId, btnElement = null, forceState = null) {
+            const body = document.getElementById(`body-${sectionId}`);
+            if (!body) return;
+
+            const isCollapsedNow = body.classList.contains('hidden');
+            const shouldCollapse = forceState !== null ? forceState : !isCollapsedNow;
+
+            body.classList.toggle('hidden', shouldCollapse);
+
+            document.querySelectorAll(`[data-section-btn="${sectionId}"]`).forEach(btn => {
+                btn.setAttribute('aria-expanded', String(!shouldCollapse));
+                const icon = btn.querySelector('.toggle-icon');
+                const label = btn.querySelector('.toggle-label');
+                if (icon) icon.textContent = shouldCollapse ? 'expand_more' : 'expand_less';
+                if (label) label.textContent = shouldCollapse ? 'Expandir' : 'Minimizar';
+            });
+
+            const savedState = JSON.parse(localStorage.getItem('tienda_secciones_minimizadas') || '{}');
+            savedState[sectionId] = shouldCollapse;
+            localStorage.setItem('tienda_secciones_minimizadas', JSON.stringify(savedState));
+        }
+
+        function restaurarSeccionesMinimizadas() {
+            const savedState = JSON.parse(localStorage.getItem('tienda_secciones_minimizadas') || '{}');
+            Object.entries(savedState).forEach(([sectionId, isCollapsed]) => {
+                if (isCollapsed) {
+                    toggleSeccion(sectionId, null, true);
+                }
+            });
+        }
+
         // Inicializar UI al cargar
         actualizarUI();
+        restaurarSeccionesMinimizadas();
     </script>
 </body>
 </html>
