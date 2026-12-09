@@ -30,7 +30,9 @@ class EtiquetaController {
     public function generar() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['productos'])) {
             
-            ob_clean(); // Limpiar buffer
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
 
             $seleccionados = $_POST['productos'];
             $cantidades = $_POST['cantidad'];

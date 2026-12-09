@@ -155,7 +155,9 @@ class VentasController {
 
     public function exportar() {
         if (!isset($_SESSION['user_rol']) || $_SESSION['user_rol'] != 'admin') { header('Location: ' . BASE_URL . '/ventas/historial'); return; }
-        ob_clean();
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         require_once '../app/models/Venta.php';
         $ventaModel = new Venta();
         $sucursal_id = $_SESSION['sucursal_id'] ?? 1;

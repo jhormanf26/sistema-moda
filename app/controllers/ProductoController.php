@@ -210,7 +210,9 @@ class ProductoController {
     public function exportar() {
         if ($_SESSION['user_rol'] != 'admin') { header('Location: ' . BASE_URL . '/producto/index'); return; }
 
-        ob_clean(); 
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         $productoModel = new Producto();
         $sucursal_id = $_SESSION['sucursal_id'] ?? 1;
         $productos = $productoModel->listar($sucursal_id);
