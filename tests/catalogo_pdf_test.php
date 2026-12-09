@@ -108,12 +108,18 @@ if (strpos($productoCtrl, 'public function exportarCatalogoPdf(') === false) {
     echo "FAIL: Falta exportarCatalogoPdf() en ProductoController.\n";
     exit(1);
 }
-if (strpos($tiendaView, '/tienda/catalogoPdf') === false) {
-    echo "FAIL: Falta el botón de Catálogo PDF en la vista de tienda.\n";
+if (strpos($tiendaView, '/tienda/catalogoPdf') === false || strpos($tiendaView, 'catalogo-pdf-modal') === false || strpos($tiendaView, 'catalogoPdf?descargar=1') === false) {
+    echo "FAIL: Falta el botón o modal de vista previa del Catálogo PDF en la vista de tienda.\n";
     exit(1);
 }
-if (strpos($prodView, '/producto/exportarCatalogoPdf') === false) {
-    echo "FAIL: Falta el botón de Catálogo PDF en la vista de inventario.\n";
+if (strpos($prodView, '/producto/exportarCatalogoPdf') === false || strpos($prodView, 'modalCatalogoPdf') === false || strpos($prodView, 'exportarCatalogoPdf?descargar=1') === false) {
+    echo "FAIL: Falta el botón o modal de vista previa del Catálogo PDF en la vista de inventario.\n";
+    exit(1);
+}
+
+$genSrc = file_get_contents($generatorPath);
+if (strpos($genSrc, 'descargarImagenRemota') === false || strpos($genSrc, "outputMode = 'I'") === false) {
+    echo "FAIL: CatalogoPdfGenerator debe soportar vista previa inline por defecto y respaldo HTTP para imágenes.\n";
     exit(1);
 }
 

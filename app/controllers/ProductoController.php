@@ -254,8 +254,9 @@ class ProductoController {
 
         $productos = $productoModel->obtenerProductosTienda();
         $empresa   = $empresaModel->obtener() ?: [];
+        $forzarDescarga = isset($_GET['descargar']) && $_GET['descargar'] == '1';
 
-        CatalogoPdfGenerator::descargarCatalogo($productos, $empresa);
+        CatalogoPdfGenerator::descargarCatalogo($productos, $empresa, $forzarDescarga);
         exit;
     }
 

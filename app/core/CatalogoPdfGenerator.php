@@ -178,7 +178,7 @@ class CatalogoPdfGenerator
         array $productos,
         array $empresa,
         string $publicDir,
-        string $outputMode = 'D',
+        string $outputMode = 'I',
         ?string $fileName = null
     ): string {
         $this->tempFiles = [];
@@ -186,7 +186,7 @@ class CatalogoPdfGenerator
 
         try {
             $logoPath = !empty($empresa['logo'])
-                ? $this->prepararImagenPdf($publicDir . '/' . ltrim($empresa['logo'], '/'))
+                ? $this->prepararImagenPdf($publicDir . '/' . ltrim($empresa['logo'], '/'), $publicDir, ltrim($empresa['logo'], '/'))
                 : null;
 
             $pdf = new CatalogoPdfDocument($empresa, count($productos), $logoPath);
@@ -351,7 +351,7 @@ class CatalogoPdfGenerator
             if ($cleanRel === '') {
                 continue;
             }
-            $preparedImg = $this->prepararImagenPdf($publicDir . '/' . $cleanRel);
+            $preparedImg = $this->prepararImagenPdf($publicDir . '/' . $cleanRel, $publicDir, $cleanRel);
             if ($preparedImg !== null) {
                 break;
             }
@@ -445,35 +445,24 @@ class CatalogoPdfGenerator
 
     /**
      * Verifica y normaliza una imagen para que FPDF pueda incrustarla sin errores (incluyendo WebP).
+     * Si no se encuentra en rutas locales del servidor, intenta obtenerla vía HTTP interno/público.
      *
-     * @param string $path Ruta física de la imagen en disco.
+     * @param string $path      Ruta física primaria de la imagen en disco.
+     * @param string $publicDir Directorio public/ base.
+     * @param string $relPath   Ruta relativa almacenada en BD (o URL).
      * @return string|null Ruta válida lista para FPDF o null si no es legible.
      */
-    private function prepararImagenPdf(string $path): ?string
+    private function prepararImagenPdf(string $path, string $publicDir = '', string $relPath = ''): ?string
     {
-        if (!is_file($path)) {
-            $normalized = str_replace('\\', '/', $path);
-            $base = basename($normalized);
-            if (strpos($normalized, '/img/productos/') !== false) {
-                $alt = dirname($normalized, 3) . '/uploads/productos/' . $base;
-                if (is_file($alt)) {
-                    $path = $alt;
-                }
-            } elseif (strpos($normalized, '/uploads/productos/') !== false) {
-                $alt = dirname($normalized, 3) . '/img/productos/' . $base;
-                if (is_file($alt)) {
-                    $path = $alt;
-                }
-            } elseif (strpos($normalized, '/img/') !== false) {
-                $alt = dirname($normalized, 2) . '/uploads/logos/' . $base;
-                if (is_file($alt)) {
-                    $path = $alt;
-                }
-            }
-            if (!is_file($path)) {
-                return null;
-            }
+        $resolvedPath = $this->resolverRutaLocal($path, $publicDir, $relPath);
+        if ($resolvedPath === null && $relPath !== '') {
+            $resolvedPath = $this->descargarImagenRemota($relPath, $publicDir);
         }
+
+        if ($resolvedPath === null || !is_file($resolvedPath)) {
+            return null;
+        }
+        $path = $resolvedPath;
 
         $info = @getimagesize($path);
         if (!$info || empty($info[2])) {
@@ -482,53 +471,194 @@ class CatalogoPdfGenerator
 
         $type = $info[2];
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $esJpgCompatible = ($type === IMAGETYPE_JPEG && in_array($ext, ['jpg', 'jpeg'], true));
+        $esPngCompatible = ($type === IMAGETYPE_PNG && $ext === 'png' && !$this->esPngEntrelazado($path));
 
-        // JPG estándar con extensión correcta
-        if ($type === IMAGETYPE_JPEG && in_array($ext, ['jpg', 'jpeg'], true)) {
+        // Redimensionar/convertir imágenes grandes, WebP, PNG RGBA o extensiones mixtas a JPEG ligero para WhatsApp
+        if (function_exists('imagecreatetruecolor')) {
+            $srcImg = match ($type) {
+                IMAGETYPE_JPEG => @imagecreatefromjpeg($path),
+                IMAGETYPE_PNG  => @imagecreatefrompng($path),
+                IMAGETYPE_GIF  => @imagecreatefromgif($path),
+                IMAGETYPE_WEBP => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($path) : false,
+                default        => false,
+            };
+
+            if ($srcImg) {
+                $w = imagesx($srcImg);
+                $h = imagesy($srcImg);
+                $maxDim = 1000;
+                $targetW = $w;
+                $targetH = $h;
+                if ($w > $maxDim || $h > $maxDim) {
+                    $scale = min($maxDim / $w, $maxDim / $h);
+                    $targetW = max(1, (int) round($w * $scale));
+                    $targetH = max(1, (int) round($h * $scale));
+                }
+
+                $canvas = imagecreatetruecolor($targetW, $targetH);
+                $white = imagecolorallocate($canvas, 255, 255, 255);
+                imagefill($canvas, 0, 0, $white);
+                imagecopyresampled($canvas, $srcImg, 0, 0, 0, 0, $targetW, $targetH, $w, $h);
+
+                $tmpFile = $this->crearRutaTemporal($publicDir, 'jpg');
+                $saved = @imagejpeg($canvas, $tmpFile, 85);
+
+                imagedestroy($canvas);
+                imagedestroy($srcImg);
+
+                if ($saved && is_file($tmpFile)) {
+                    $this->tempFiles[] = $tmpFile;
+                    return $tmpFile;
+                }
+            }
+        }
+
+        if ($esJpgCompatible || $esPngCompatible) {
             return $path;
-        }
-
-        // PNG estándar sin alfa/entrelazado/16-bits con extensión correcta
-        if ($type === IMAGETYPE_PNG && $ext === 'png' && !$this->esPngEntrelazado($path) && !$this->esPngComplejo($path)) {
-            return $path;
-        }
-
-        // Convertir WebP, PNG con alfa/entrelazado o extensiones inconsistentes a JPEG temporal mediante GD
-        if (!function_exists('imagecreatetruecolor')) {
-            return ($type === IMAGETYPE_PNG && $ext === 'png' && !$this->esPngEntrelazado($path)) ? $path : null;
-        }
-
-        $srcImg = match ($type) {
-            IMAGETYPE_JPEG => @imagecreatefromjpeg($path),
-            IMAGETYPE_PNG  => @imagecreatefrompng($path),
-            IMAGETYPE_GIF  => @imagecreatefromgif($path),
-            IMAGETYPE_WEBP => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($path) : false,
-            default        => false,
-        };
-
-        if (!$srcImg) {
-            return null;
-        }
-
-        $w = imagesx($srcImg);
-        $h = imagesy($srcImg);
-        $canvas = imagecreatetruecolor($w, $h);
-        $white = imagecolorallocate($canvas, 255, 255, 255);
-        imagefill($canvas, 0, 0, $white);
-        imagecopy($canvas, $srcImg, 0, 0, 0, 0, $w, $h);
-
-        $tmpFile = sys_get_temp_dir() . '/fpdf_img_' . uniqid('', true) . '.jpg';
-        $saved = @imagejpeg($canvas, $tmpFile, 88);
-
-        imagedestroy($canvas);
-        imagedestroy($srcImg);
-
-        if ($saved && is_file($tmpFile)) {
-            $this->tempFiles[] = $tmpFile;
-            return $tmpFile;
         }
 
         return null;
+    }
+
+    /**
+     * Busca la imagen en posibles rutas físicas locales (public/, DOCUMENT_ROOT y carpetas legadas).
+     *
+     * @param string $path      Ruta primaria sugerida.
+     * @param string $publicDir Directorio public/ base.
+     * @param string $relPath   Ruta relativa en BD.
+     * @return string|null Ruta física existente o null si no se halló en disco.
+     */
+    private function resolverRutaLocal(string $path, string $publicDir, string $relPath): ?string
+    {
+        $candidates = [$path];
+        $cleanRel = ltrim(str_replace('\\', '/', $relPath), '/');
+        $base = basename($cleanRel !== '' ? $cleanRel : str_replace('\\', '/', $path));
+
+        $roots = array_filter([
+            $publicDir !== '' ? rtrim(str_replace('\\', '/', $publicDir), '/') : null,
+            !empty($_SERVER['DOCUMENT_ROOT']) ? rtrim(str_replace('\\', '/', $_SERVER['DOCUMENT_ROOT']), '/') : null,
+        ]);
+
+        foreach ($roots as $root) {
+            if ($cleanRel !== '') {
+                $candidates[] = $root . '/' . $cleanRel;
+            }
+            if (strpos($cleanRel, 'img/productos/') === 0 || strpos($path, '/img/productos/') !== false) {
+                $candidates[] = $root . '/uploads/productos/' . $base;
+            }
+            if (strpos($cleanRel, 'uploads/productos/') === 0 || strpos($path, '/uploads/productos/') !== false) {
+                $candidates[] = $root . '/img/productos/' . $base;
+            }
+            if (strpos($cleanRel, 'img/') === 0 || strpos($path, '/img/') !== false) {
+                $candidates[] = $root . '/uploads/logos/' . $base;
+            }
+            if (strpos($cleanRel, 'uploads/logos/') === 0) {
+                $candidates[] = $root . '/img/' . $base;
+            }
+        }
+
+        foreach (array_unique($candidates) as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Intenta descargar una imagen vía HTTP interno/externo cuando no está accesible en el sistema de archivos local.
+     *
+     * @param string $relPath   Ruta relativa o URL de la imagen.
+     * @param string $publicDir Directorio public/ de respaldo para temporales.
+     * @return string|null Ruta temporal de la imagen descargada o null si falla.
+     */
+    private function descargarImagenRemota(string $relPath, string $publicDir): ?string
+    {
+        $urls = [];
+        if (preg_match('#^https?://#i', $relPath)) {
+            $urls[] = $relPath;
+        } else {
+            $cleanRel = ltrim(str_replace('\\', '/', $relPath), '/');
+            if ($cleanRel === '') {
+                return null;
+            }
+            $urls[] = 'http://127.0.0.1/' . $cleanRel;
+            if (defined('BASE_URL') && BASE_URL !== '') {
+                $urls[] = rtrim((string) BASE_URL, '/') . '/' . $cleanRel;
+            }
+        }
+
+        foreach (array_unique($urls) as $url) {
+            $bytes = $this->obtenerBytesUrl($url);
+            if ($bytes === null || strlen($bytes) < 32) {
+                continue;
+            }
+
+            $ext = strtolower(pathinfo(parse_url($url, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION));
+            $tmpFile = $this->crearRutaTemporal($publicDir, in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true) ? $ext : 'img');
+            if (@file_put_contents($tmpFile, $bytes) !== false && @getimagesize($tmpFile)) {
+                $this->tempFiles[] = $tmpFile;
+                return $tmpFile;
+            }
+            @unlink($tmpFile);
+        }
+
+        return null;
+    }
+
+    /**
+     * Obtiene el contenido binario de una URL con timeout corto.
+     *
+     * @param string $url URL a consultar.
+     * @return string|null Bytes descargados o null si falla.
+     */
+    private function obtenerBytesUrl(string $url): ?string
+    {
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_TIMEOUT => 4,
+                CURLOPT_CONNECTTIMEOUT => 2,
+                CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_SSL_VERIFYHOST => 0,
+            ]);
+            $data = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($data !== false && $code >= 200 && $code < 300) {
+                return $data;
+            }
+        }
+
+        $ctx = stream_context_create([
+            'http' => ['timeout' => 4, 'ignore_errors' => false],
+            'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false],
+        ]);
+        $data = @file_get_contents($url, false, $ctx);
+        return $data !== false ? $data : null;
+    }
+
+    /**
+     * Genera una ruta temporal escribible para procesar imágenes.
+     *
+     * @param string $publicDir Directorio public/ alternativo si sys_get_temp_dir no es escribible.
+     * @param string $ext       Extensión deseada.
+     * @return string Ruta completa al archivo temporal.
+     */
+    private function crearRutaTemporal(string $publicDir, string $ext): string
+    {
+        $tempDir = sys_get_temp_dir();
+        if (!is_dir($tempDir) || !is_writable($tempDir)) {
+            $fallbackDir = rtrim($publicDir, '/\\') . '/uploads';
+            if (is_dir($fallbackDir) && is_writable($fallbackDir)) {
+                $tempDir = $fallbackDir;
+            }
+        }
+        return rtrim($tempDir, '/\\') . '/fpdf_img_' . uniqid('', true) . '.' . $ext;
     }
 
     /**
@@ -591,21 +721,27 @@ class CatalogoPdfGenerator
     }
 
     /**
-     * Limpia el buffer HTTP y envía la descarga directa del catálogo PDF al navegador.
+     * Limpia el buffer HTTP y envía la vista previa inline o descarga del catálogo PDF.
      *
-     * @param array       $productos Lista de productos activos.
-     * @param array       $empresa   Datos de la empresa.
-     * @param string|null $publicDir Ruta física al directorio public/.
+     * @param array       $productos      Lista de productos activos.
+     * @param array       $empresa        Datos de la empresa.
+     * @param bool        $forzarDescarga True para forzar descarga ('D'), false para abrir vista previa ('I').
+     * @param string|null $publicDir      Ruta física al directorio public/.
      * @return void
      */
-    public static function descargarCatalogo(array $productos, array $empresa, ?string $publicDir = null): void
-    {
+    public static function descargarCatalogo(
+        array $productos,
+        array $empresa,
+        bool $forzarDescarga = false,
+        ?string $publicDir = null
+    ): void {
         if (ob_get_length()) {
             ob_end_clean();
         }
         $resolvedPublic = $publicDir ?? (realpath(__DIR__ . '/../../public') ?: '../public');
+        $mode = $forzarDescarga ? 'D' : 'I';
         $generator = new self();
-        $generator->generar($productos, $empresa, $resolvedPublic, 'D');
+        $generator->generar($productos, $empresa, $resolvedPublic, $mode);
     }
 
     /**

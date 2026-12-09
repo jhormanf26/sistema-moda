@@ -43,7 +43,7 @@
         <div>
             <a href="<?= BASE_URL ?>/ventas" class="btn btn-outline-dark me-2"><i class="bi bi-shop"></i> Ir a Vender</a>
             <a href="<?= BASE_URL ?>/producto/exportar" class="btn btn-success me-2"><i class="bi bi-file-earmark-excel"></i> Excel</a>
-            <a href="<?= BASE_URL ?>/producto/exportarCatalogoPdf" class="btn btn-outline-primary me-2" title="Descargar catálogo PDF de productos activos para enviar por WhatsApp"><i class="bi bi-file-earmark-pdf"></i> Catálogo PDF</a>
+            <button type="button" onclick="abrirModalCatalogoPdf()" class="btn btn-outline-primary me-2" title="Ver vista previa del catálogo PDF de productos activos"><i class="bi bi-file-earmark-pdf"></i> Catálogo PDF</button>
             
             <?php if(isset($_SESSION['user_rol']) && $_SESSION['user_rol'] == 'admin'): ?>
                 <a href="<?= BASE_URL ?>/producto/crear" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo Producto</a>
@@ -241,6 +241,48 @@
                 tbody.innerHTML = '<tr><td colspan="6" class="text-center p-3 text-danger">Error al cargar el Kardex.</td></tr>';
             });
     }
+
+    /**
+     * Abre el modal de vista previa del Catálogo PDF antes de descargarlo.
+     */
+    function abrirModalCatalogoPdf() {
+        const modalEl = document.getElementById('modalCatalogoPdf');
+        const iframe = document.getElementById('iframeCatalogoPdf');
+        if (!modalEl || !iframe) return;
+        iframe.src = `${BASE_URL}/producto/exportarCatalogoPdf?v=${Date.now()}`;
+        const modal = new bootstrap.Modal(modalEl);
+        modal.show();
+    }
+
+    document.getElementById('modalCatalogoPdf')?.addEventListener('hidden.bs.modal', function () {
+        const iframe = document.getElementById('iframeCatalogoPdf');
+        if (iframe) iframe.src = '';
+    });
 </script>
+
+<!-- Modal Vista Previa Catálogo PDF -->
+<div class="modal fade" id="modalCatalogoPdf" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered" style="max-width: 1000px;">
+        <div class="modal-content border-0 shadow-lg overflow-hidden">
+            <div class="modal-header bg-dark text-white py-2.5">
+                <h5 class="modal-title fs-6 fw-bold mb-0">
+                    <i class="bi bi-file-earmark-pdf text-danger me-2"></i>Vista Previa — Catálogo PDF (Productos Activos)
+                </h5>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <a href="<?= BASE_URL ?>/producto/exportarCatalogoPdf" target="_blank" class="btn btn-sm btn-outline-light">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>Abrir en pestaña
+                    </a>
+                    <a href="<?= BASE_URL ?>/producto/exportarCatalogoPdf?descargar=1" class="btn btn-sm btn-primary fw-bold">
+                        <i class="bi bi-download me-1"></i>Descargar PDF
+                    </a>
+                    <button type="button" class="btn-close btn-close-white ms-1" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+            </div>
+            <div class="modal-body p-0 bg-light" style="height: 80vh;">
+                <iframe id="iframeCatalogoPdf" src="" style="width: 100%; height: 100%; border: 0;" title="Vista previa catálogo PDF"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
 </body>
 </html>
