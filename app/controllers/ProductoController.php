@@ -79,26 +79,7 @@ class ProductoController {
 
                 // Manejo de múltiples imágenes subidas al crear
                 if ($producto_id && isset($_FILES['imagenes'])) {
-                    $permitidos = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
-                    $dest_dir = '../public/img/productos/';
-                    if (!file_exists($dest_dir)) { @mkdir($dest_dir, 0777, true); }
-
-                    $files = $_FILES['imagenes'];
-                    $count = is_array($files['name']) ? count($files['name']) : 0;
-                    $primera = true;
-
-                    for ($k = 0; $k < $count; $k++) {
-                        if ($files['error'][$k] == 0 && in_array(strtolower($files['type'][$k]), $permitidos)) {
-                            $ext = pathinfo($files['name'][$k], PATHINFO_EXTENSION);
-                            $nombre_img = 'prod_' . $producto_id . '_' . time() . '_' . rand(100, 999) . '.' . $ext;
-                            if (move_uploaded_file($files['tmp_name'][$k], $dest_dir . $nombre_img)) {
-                                $ruta_rel = 'img/productos/' . $nombre_img;
-                                $es_p = $primera ? 1 : 0;
-                                $productoModel->agregarImagen($producto_id, $ruta_rel, $es_p);
-                                $primera = false;
-                            }
-                        }
-                    }
+                    $this->procesarSubidaImagenes((int) $producto_id, $_FILES['imagenes'], $productoModel, false);
                 }
 
                 header('Location: ' . BASE_URL . '/producto/index?msg=success');
@@ -164,31 +145,12 @@ class ProductoController {
             if ($productoModel->actualizar($id, $datos, $variantes_update, $sucursal_id)) {
                 // Procesar nuevas imágenes agregadas al actualizar
                 if (isset($_FILES['imagenes'])) {
-                    $permitidos = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
-                    $dest_dir = '../public/img/productos/';
-                    if (!file_exists($dest_dir)) { @mkdir($dest_dir, 0777, true); }
-
-                    $files = $_FILES['imagenes'];
-                    $count = is_array($files['name']) ? count($files['name']) : 0;
-
                     $imgsActuales = $productoModel->obtenerImagenes($id);
                     $tienePrincipal = false;
                     foreach ($imgsActuales as $im) {
                         if ($im['es_principal'] == 1) { $tienePrincipal = true; break; }
                     }
-
-                    for ($k = 0; $k < $count; $k++) {
-                        if ($files['error'][$k] == 0 && in_array(strtolower($files['type'][$k]), $permitidos)) {
-                            $ext = pathinfo($files['name'][$k], PATHINFO_EXTENSION);
-                            $nombre_img = 'prod_' . $id . '_' . time() . '_' . rand(100, 999) . '.' . $ext;
-                            if (move_uploaded_file($files['tmp_name'][$k], $dest_dir . $nombre_img)) {
-                                $ruta_rel = 'img/productos/' . $nombre_img;
-                                $es_p = !$tienePrincipal ? 1 : 0;
-                                $productoModel->agregarImagen($id, $ruta_rel, $es_p);
-                                $tienePrincipal = true;
-                            }
-                        }
-                    }
+                    $this->procesarSubidaImagenes((int) $id, $_FILES['imagenes'], $productoModel, $tienePrincipal);
                 }
 
                 header('Location: ' . BASE_URL . '/producto/editar/' . $id . '?msg=updated');
@@ -270,5 +232,41 @@ class ProductoController {
         
         header('Content-Type: application/json');
         echo json_encode($movimientos);
+    }
+
+    /**
+     * Guarda imágenes subidas de un producto bajo public/uploads/productos/ y las registra en BD.
+     *
+     * @param int      $productoId       ID del producto.
+     * @param array    $files            Estructura $_FILES['imagenes'].
+     * @param Producto $productoModel    Modelo de producto para persistir rutas en BD.
+     * @param bool     $yaTienePrincipal Indica si el producto ya tiene una imagen principal asignada.
+     * @return void
+     */
+    private function procesarSubidaImagenes(int $productoId, array $files, Producto $productoModel, bool $yaTienePrincipal): void
+    {
+        $permitidos = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
+        $extPermitidas = ['jpg', 'jpeg', 'png', 'webp'];
+        $dest_dir = '../public/uploads/productos/';
+        if (!file_exists($dest_dir)) {
+            @mkdir($dest_dir, 0775, true);
+        }
+
+        $count = isset($files['name']) && is_array($files['name']) ? count($files['name']) : 0;
+        $tienePrincipal = $yaTienePrincipal;
+
+        for ($k = 0; $k < $count; $k++) {
+            $ext = strtolower(pathinfo($files['name'][$k] ?? '', PATHINFO_EXTENSION));
+            $mime = strtolower($files['type'][$k] ?? '');
+            if (($files['error'][$k] ?? UPLOAD_ERR_NO_FILE) === 0 && (in_array($mime, $permitidos) || in_array($ext, $extPermitidas))) {
+                $nombre_img = 'prod_' . $productoId . '_' . time() . '_' . rand(100, 999) . '.' . $ext;
+                if (move_uploaded_file($files['tmp_name'][$k], $dest_dir . $nombre_img)) {
+                    $ruta_rel = 'uploads/productos/' . $nombre_img;
+                    $es_p = !$tienePrincipal ? 1 : 0;
+                    $productoModel->agregarImagen($productoId, $ruta_rel, $es_p);
+                    $tienePrincipal = true;
+                }
+            }
+        }
     }
 }

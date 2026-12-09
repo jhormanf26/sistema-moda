@@ -19,7 +19,7 @@ services:
     ports:
       - "${APP_PORT:-8080}:80"
     volumes:
-      - uploads_data:/var/www/html/public/img/productos
+      - uploads_data:/var/www/html/public/uploads
     depends_on:
       - db
 

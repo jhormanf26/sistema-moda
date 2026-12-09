@@ -40,13 +40,18 @@ class ConfigController
             // Manejo de la subida del logo
             if (isset($_FILES['logo']) && $_FILES['logo']['error'] == 0) {
                 $permitidos = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
-                if (in_array($_FILES['logo']['type'], $permitidos)) {
-                    $ext = pathinfo($_FILES['logo']['name'], PATHINFO_EXTENSION);
+                $ext = strtolower(pathinfo($_FILES['logo']['name'], PATHINFO_EXTENSION));
+                $extPermitidas = ['jpg', 'jpeg', 'png', 'webp'];
+                if (in_array(strtolower($_FILES['logo']['type']), $permitidos) || in_array($ext, $extPermitidas)) {
+                    $dest_dir = '../public/uploads/logos/';
+                    if (!file_exists($dest_dir)) {
+                        @mkdir($dest_dir, 0775, true);
+                    }
                     $nombre_logo = 'logo_' . time() . '.' . $ext;
-                    $ruta_destino = '../public/img/' . $nombre_logo;
+                    $ruta_destino = $dest_dir . $nombre_logo;
 
                     if (move_uploaded_file($_FILES['logo']['tmp_name'], $ruta_destino)) {
-                        $datos['logo'] = 'img/' . $nombre_logo;
+                        $datos['logo'] = 'uploads/logos/' . $nombre_logo;
                     }
                 }
             }
