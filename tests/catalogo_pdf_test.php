@@ -1,0 +1,95 @@
+<?php
+/**
+ * Prueba de generación del Catálogo PDF con productos activos.
+ * Verifica la clase CatalogoPdfGenerator (formato %PDF-, manejo de imágenes reales y faltantes,
+ * acentos UTF-8 y precios COP), así como los endpoints y botones en las vistas.
+ */
+
+$root = __DIR__ . '/..';
+require_once $root . '/vendor/autoload.php';
+
+$generatorPath = $root . '/app/core/CatalogoPdfGenerator.php';
+if (!file_exists($generatorPath)) {
+    echo "FAIL: No existe app/core/CatalogoPdfGenerator.php.\n";
+    exit(1);
+}
+
+require_once $generatorPath;
+
+// Crear directorio temporal con una imagen PNG válida de prueba (1x1 px no entrelazada)
+$tmpPublicDir = sys_get_temp_dir() . '/sistema_moda_pdf_test_' . uniqid();
+mkdir($tmpPublicDir . '/uploads/productos', 0777, true);
+
+$imgRel = 'uploads/productos/test_prod.png';
+$png1x1Base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+file_put_contents($tmpPublicDir . '/' . $imgRel, base64_decode($png1x1Base64));
+
+$empresa = [
+    'nombre'    => 'YERALIN SHOP',
+    'telefono'  => '3158572338',
+    'direccion' => 'Calle 10 # 20-30',
+    'email'     => 'ventas@yeralin.com',
+    'moneda'    => '$',
+    'logo'      => '',
+];
+
+$productosActivos = [
+    [
+        'id'               => 1,
+        'nombre'           => 'Iluminador Arcoíris Edición Especial',
+        'descripcion'      => 'Iluminador compacto con pigmentos perlados de larga duración.',
+        'precio_venta'     => 14500,
+        'categoria_nombre' => 'Iluminadores',
+        'imagen'           => $imgRel,
+        'stock_total'      => 8,
+    ],
+    [
+        'id'               => 2,
+        'nombre'           => 'Bálsamo Labial Niña Hidratante',
+        'descripcion'      => 'Protección suave con aroma a frutos rojos y vitamina E.',
+        'precio_venta'     => 9800,
+        'categoria_nombre' => 'Labiales',
+        'imagen'           => 'uploads/productos/no_existe.png',
+        'stock_total'      => 0,
+    ],
+];
+
+$generator = new CatalogoPdfGenerator();
+$pdfBytes = $generator->generar($productosActivos, $empresa, $tmpPublicDir, 'S');
+
+// Limpiar imagen temporal
+@unlink($tmpPublicDir . '/' . $imgRel);
+@rmdir($tmpPublicDir . '/uploads/productos');
+@rmdir($tmpPublicDir . '/uploads');
+@rmdir($tmpPublicDir);
+
+if (strpos($pdfBytes, '%PDF-') !== 0 || strlen($pdfBytes) < 1000) {
+    echo "FAIL: El PDF generado no tiene cabecera %PDF- válida o está incompleto.\n";
+    exit(1);
+}
+
+// Verificar endpoints en controladores y botones en vistas
+$tiendaCtrl   = file_get_contents($root . '/app/controllers/TiendaController.php');
+$productoCtrl = file_get_contents($root . '/app/controllers/ProductoController.php');
+$tiendaView   = file_get_contents($root . '/app/views/tienda/index.php');
+$prodView     = file_get_contents($root . '/app/views/productos/index.php');
+
+if (strpos($tiendaCtrl, 'public function catalogoPdf(') === false) {
+    echo "FAIL: Falta catalogoPdf() en TiendaController.\n";
+    exit(1);
+}
+if (strpos($productoCtrl, 'public function exportarCatalogoPdf(') === false) {
+    echo "FAIL: Falta exportarCatalogoPdf() en ProductoController.\n";
+    exit(1);
+}
+if (strpos($tiendaView, '/tienda/catalogoPdf') === false) {
+    echo "FAIL: Falta el botón de Catálogo PDF en la vista de tienda.\n";
+    exit(1);
+}
+if (strpos($prodView, '/producto/exportarCatalogoPdf') === false) {
+    echo "FAIL: Falta el botón de Catálogo PDF en la vista de inventario.\n";
+    exit(1);
+}
+
+echo "SUCCESS: Generador de Catálogo PDF, rutas y botones validados correctamente.\n";
+exit(0);

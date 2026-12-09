@@ -473,12 +473,16 @@ if (!function_exists('formatearCOP')) {
                     </div>
                 </div>
 
-                <!-- Buscador rápido en vivo y botón minimizar -->
-                <div class="flex items-center gap-2 w-full sm:w-auto">
-                    <div class="relative flex-1 sm:w-72">
+                <!-- Buscador rápido en vivo, descarga PDF y botón minimizar -->
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <div class="relative flex-1 sm:w-64">
                         <span class="material-symbols-outlined absolute left-3 top-2.5 text-slate-400 text-[18px]">search</span>
                         <input type="text" id="live-search" placeholder="Filtrar productos..." onkeyup="filtrarProductosEnVivo()" class="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#c267de] shadow-sm">
                     </div>
+                    <a href="<?= BASE_URL ?>/tienda/catalogoPdf" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#c267de] hover:bg-[#ab51c8] text-white font-headline font-bold text-xs shadow-sm transition-all flex-shrink-0" title="Descargar catálogo PDF con productos activos para enviar por WhatsApp">
+                        <span class="material-symbols-outlined text-[17px]">picture_as_pdf</span>
+                        <span>Catálogo PDF</span>
+                    </a>
                     <div class="hidden sm:block">
                         <?= renderToggleSeccionBtn('sec-catalogo') ?>
                     </div>

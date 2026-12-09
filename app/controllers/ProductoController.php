@@ -223,6 +223,26 @@ class ProductoController {
         exit;
     }
 
+    /**
+     * Exporta un catálogo PDF con todos los productos activos (imágenes, descripción y precios)
+     * optimizado para enviarse por WhatsApp.
+     *
+     * @return void
+     */
+    public function exportarCatalogoPdf() {
+        require_once '../app/models/Empresa.php';
+        require_once '../app/core/CatalogoPdfGenerator.php';
+
+        $productoModel = new Producto();
+        $empresaModel  = new Empresa();
+
+        $productos = $productoModel->obtenerProductosTienda();
+        $empresa   = $empresaModel->obtener() ?: [];
+
+        CatalogoPdfGenerator::descargarCatalogo($productos, $empresa);
+        exit;
+    }
+
     // 11. API KARDEX (HISTORIAL DE MOVIMIENTOS)
     public function historial($id) {
         require_once '../app/models/Kardex.php';

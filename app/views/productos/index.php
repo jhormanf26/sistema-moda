@@ -43,6 +43,7 @@
         <div>
             <a href="<?= BASE_URL ?>/ventas" class="btn btn-outline-dark me-2"><i class="bi bi-shop"></i> Ir a Vender</a>
             <a href="<?= BASE_URL ?>/producto/exportar" class="btn btn-success me-2"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+            <a href="<?= BASE_URL ?>/producto/exportarCatalogoPdf" class="btn btn-outline-primary me-2" title="Descargar catálogo PDF de productos activos para enviar por WhatsApp"><i class="bi bi-file-earmark-pdf"></i> Catálogo PDF</a>
             
             <?php if(isset($_SESSION['user_rol']) && $_SESSION['user_rol'] == 'admin'): ?>
                 <a href="<?= BASE_URL ?>/producto/crear" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo Producto</a>

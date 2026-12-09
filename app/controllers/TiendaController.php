@@ -60,4 +60,22 @@ class TiendaController {
         }
         exit;
     }
+
+    /**
+     * Genera y descarga un PDF con todos los productos activos (imagen, descripción y precio)
+     * listo para enviar por WhatsApp.
+     *
+     * @return void
+     */
+    public function catalogoPdf() {
+        require_once '../app/core/CatalogoPdfGenerator.php';
+        $productoModel = new Producto();
+        $empresaModel  = new Empresa();
+
+        $productos = $productoModel->obtenerProductosTienda();
+        $empresa   = $empresaModel->obtener() ?: [];
+
+        CatalogoPdfGenerator::descargarCatalogo($productos, $empresa);
+        exit;
+    }
 }
