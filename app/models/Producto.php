@@ -1,11 +1,20 @@
 <?php
 // app/models/Producto.php
-require_once '../app/core/Database.php';
+require_once __DIR__ . '/../core/Database.php';
 
 class Producto {
     private $conn;
 
-    public function __construct() {
+    /**
+     * Inicializa el modelo de productos con la conexión proporcionada o la por defecto.
+     *
+     * @param PDO|null $conn Conexión PDO opcional (útil para pruebas aisladas).
+     */
+    public function __construct(?PDO $conn = null) {
+        if ($conn !== null) {
+            $this->conn = $conn;
+            return;
+        }
         $database = new Database();
         $this->conn = $database->getConnection();
     }
@@ -115,11 +124,28 @@ class Producto {
                     (!empty($datos['imagen']) ? ", imagen = :img " : " ") . 
                     "WHERE id = :id";
             $stmt = $this->conn->prepare($sql);
-            
+
+            $codigoBase = isset($datos['codigo']) && trim((string) $datos['codigo']) !== ''
+                ? trim((string) $datos['codigo'])
+                : null;
+            $categoriaId = isset($datos['categoria']) && $datos['categoria'] !== ''
+                ? (int) $datos['categoria']
+                : null;
+            $precioCompra = isset($datos['precio_compra']) && $datos['precio_compra'] !== ''
+                ? (float) $datos['precio_compra']
+                : 0.0;
+            $precioVenta = isset($datos['precio_venta']) && $datos['precio_venta'] !== ''
+                ? (float) $datos['precio_venta']
+                : 0.0;
+
             $params = [
-                ':nombre' => $datos['nombre'], ':cod' => $datos['codigo'], ':cat' => $datos['categoria'],
-                ':pcompra' => $datos['precio_compra'], ':pventa' => $datos['precio_venta'],
-                ':desc' => $datos['descripcion'], ':id' => $id
+                ':nombre' => trim((string) ($datos['nombre'] ?? '')),
+                ':cod' => $codigoBase,
+                ':cat' => $categoriaId,
+                ':pcompra' => $precioCompra,
+                ':pventa' => $precioVenta,
+                ':desc' => (string) ($datos['descripcion'] ?? ''),
+                ':id' => (int) $id
             ];
             if (!empty($datos['imagen'])) {
                 $params[':img'] = $datos['imagen'];
@@ -131,25 +157,48 @@ class Producto {
                            WHERE id = :vid AND producto_id = :pid";
                 $stmtVar = $this->conn->prepare($sqlVar);
 
+                $sqlCheckInv = "SELECT id FROM inventario_sucursales WHERE variante_id = :vid AND sucursal_id = :sid";
+                $stmtCheckInv = $this->conn->prepare($sqlCheckInv);
+
                 $sqlInv = "UPDATE inventario_sucursales SET stock_actual = :stock 
                            WHERE variante_id = :vid AND sucursal_id = :sid";
                 $stmtInv = $this->conn->prepare($sqlInv);
 
+                $sqlInsertInv = "INSERT INTO inventario_sucursales (sucursal_id, variante_id, stock_actual) 
+                                 VALUES (:sid, :vid, :stock)";
+                $stmtInsertInv = $this->conn->prepare($sqlInsertInv);
+
                 foreach ($variantes_update as $v) {
+                    $codVar = isset($v['codigo']) && trim((string) $v['codigo']) !== ''
+                        ? trim((string) $v['codigo'])
+                        : null;
+                    $vid = (int) ($v['id_variante'] ?? 0);
+                    $stockVal = isset($v['stock']) && $v['stock'] !== '' ? (int) $v['stock'] : 0;
+
                     $stmtVar->execute([
-                        ':cod' => $v['codigo'], ':vid' => $v['id_variante'], ':pid' => $id
+                        ':cod' => $codVar, ':vid' => $vid, ':pid' => (int) $id
                     ]);
-                    // Puede que no exista el registro aún si se creó en otra sucursal, usemos INSERT...ON DUPLICATE KEY UPDATE o solo UPDATE asumiendo que ya existen
-                    $stmtInv->execute([
-                        ':stock' => $v['stock'], ':vid' => $v['id_variante'], ':sid' => $sucursal_id
-                    ]);
+
+                    $stmtCheckInv->execute([':vid' => $vid, ':sid' => (int) $sucursal_id]);
+                    if ($stmtCheckInv->fetch()) {
+                        $stmtInv->execute([
+                            ':stock' => $stockVal, ':vid' => $vid, ':sid' => (int) $sucursal_id
+                        ]);
+                    } else {
+                        $stmtInsertInv->execute([
+                            ':sid' => (int) $sucursal_id, ':vid' => $vid, ':stock' => $stockVal
+                        ]);
+                    }
                 }
             }
 
             $this->conn->commit();
             return true;
-        } catch (Exception $e) {
-            $this->conn->rollBack();
+        } catch (PDOException $e) {
+            if ($this->conn->inTransaction()) {
+                $this->conn->rollBack();
+            }
+            error_log('[Producto::actualizar] Error SQL: ' . $e->getMessage());
             return false;
         }
     }

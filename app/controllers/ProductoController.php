@@ -121,20 +121,36 @@ class ProductoController {
 
     // 6. PROCESAR ACTUALIZACIÓN (Solo Admin)
     public function actualizar() {
-        if ($_SESSION['user_rol'] != 'admin') { return; }
+        if (($_SESSION['user_rol'] ?? '') != 'admin') { return; }
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $id = $_POST['id'];
+            if (empty($_POST) && !empty($_SERVER['CONTENT_LENGTH'])) {
+                header('Location: ' . BASE_URL . '/producto/index?msg=error_size');
+                return;
+            }
+
+            $id = (int) ($_POST['id'] ?? 0);
+            if ($id <= 0 || empty(trim((string) ($_POST['nombre'] ?? '')))) {
+                echo "Error al actualizar: datos del producto incompletos.";
+                return;
+            }
+
             $datos = [
-                'nombre' => $_POST['nombre'], 'codigo' => $_POST['codigo'], 'categoria' => $_POST['categoria'],
-                'precio_compra' => $_POST['precio_compra'], 'precio_venta' => $_POST['precio_venta'], 'descripcion' => $_POST['descripcion']
+                'nombre' => $_POST['nombre'] ?? '',
+                'codigo' => $_POST['codigo'] ?? '',
+                'categoria' => $_POST['categoria'] ?? '',
+                'precio_compra' => $_POST['precio_compra'] ?? 0,
+                'precio_venta' => $_POST['precio_venta'] ?? 0,
+                'descripcion' => $_POST['descripcion'] ?? ''
             ];
 
             $variantes_update = [];
-            if(isset($_POST['var_id'])) {
-                for($i = 0; $i < count($_POST['var_id']); $i++) {
+            if (isset($_POST['var_id']) && is_array($_POST['var_id'])) {
+                for ($i = 0; $i < count($_POST['var_id']); $i++) {
                     $variantes_update[] = [
-                        'id_variante' => $_POST['var_id'][$i], 'stock' => $_POST['var_stock'][$i], 'codigo' => $_POST['codigo_var'][$i] ?? ''
+                        'id_variante' => $_POST['var_id'][$i],
+                        'stock' => $_POST['var_stock'][$i] ?? 0,
+                        'codigo' => $_POST['var_codigo'][$i] ?? ($_POST['codigo_var'][$i] ?? '')
                     ];
                 }
             }
@@ -150,12 +166,12 @@ class ProductoController {
                     foreach ($imgsActuales as $im) {
                         if ($im['es_principal'] == 1) { $tienePrincipal = true; break; }
                     }
-                    $this->procesarSubidaImagenes((int) $id, $_FILES['imagenes'], $productoModel, $tienePrincipal);
+                    $this->procesarSubidaImagenes($id, $_FILES['imagenes'], $productoModel, $tienePrincipal);
                 }
 
                 header('Location: ' . BASE_URL . '/producto/editar/' . $id . '?msg=updated');
             } else {
-                echo "Error al actualizar.";
+                header('Location: ' . BASE_URL . '/producto/editar/' . $id . '?msg=error_update');
             }
         }
     }

@@ -58,6 +58,8 @@
             <div class="alert alert-warning alert-dismissible fade show"><i class="bi bi-pencil"></i> Producto actualizado.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
         <?php elseif($_GET['msg'] == 'status_changed'): ?>
             <div class="alert alert-info alert-dismissible fade show"><i class="bi bi-arrow-repeat"></i> Estado actualizado.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        <?php elseif($_GET['msg'] == 'error_size'): ?>
+            <div class="alert alert-danger alert-dismissible fade show"><i class="bi bi-exclamation-triangle"></i> La imagen seleccionada supera el tamaño máximo permitido por el servidor.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
         <?php endif; ?>
     <?php endif; ?>
 

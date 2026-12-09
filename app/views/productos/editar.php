@@ -41,9 +41,15 @@
             <h2 class="fw-bold m-0">Editar Producto</h2>
         </div>
 
+        <?php if (isset($_GET['msg']) && $_GET['msg'] === 'updated'): ?>
+            <div class="alert alert-success alert-dismissible fade show"><i class="bi bi-check-circle me-1"></i> Producto e imágenes actualizados correctamente.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        <?php elseif (isset($_GET['msg']) && $_GET['msg'] === 'error_update'): ?>
+            <div class="alert alert-danger alert-dismissible fade show"><i class="bi bi-exclamation-triangle me-1"></i> No se pudieron guardar los cambios. Verifica los datos e intenta nuevamente.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        <?php endif; ?>
+
         <div class="card shadow-sm border-0">
             <div class="card-header bg-warning bg-opacity-25 py-3 border-bottom">
-                <h5 class="mb-0 text-dark"><i class="bi bi-pencil-square me-2"></i> Editando: <?= $p['nombre'] ?></h5>
+                <h5 class="mb-0 text-dark"><i class="bi bi-pencil-square me-2"></i> Editando: <?= htmlspecialchars($p['nombre'] ?? '') ?></h5>
             </div>
             
             <div class="card-body p-4">
@@ -55,11 +61,11 @@
                     <div class="row mb-3 g-3">
                         <div class="col-md-5">
                             <label class="form-label">Nombre del Producto <span class="text-danger">*</span></label>
-                            <input type="text" name="nombre" class="form-control" required value="<?= htmlspecialchars($p['nombre']) ?>">
+                            <input type="text" name="nombre" class="form-control" required value="<?= htmlspecialchars($p['nombre'] ?? '') ?>">
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Código Base</label>
-                            <input type="text" name="codigo" class="form-control" value="<?= htmlspecialchars($p['codigo_barras_base']) ?>">
+                            <input type="text" name="codigo" class="form-control" value="<?= htmlspecialchars($p['codigo_barras_base'] ?? '') ?>">
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Categoría</label>
@@ -131,21 +137,21 @@
                             <label class="form-label text-muted">Precio Costo</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0"><?= htmlspecialchars($monedaEmpresa ?? '$') ?></span>
-                                <input type="number" step="1" id="precio_compra" name="precio_compra" class="form-control border-start-0" value="<?= round($p['precio_compra']) ?>" oninput="actualizarFormatoMoneda(this, 'preview_costo')">
+                                <input type="number" step="1" id="precio_compra" name="precio_compra" class="form-control border-start-0" value="<?= round((float) ($p['precio_compra'] ?? 0)) ?>" oninput="actualizarFormatoMoneda(this, 'preview_costo')">
                             </div>
-                            <small class="text-muted d-block mt-1" id="preview_costo"><?= htmlspecialchars($monedaEmpresa ?? '$') ?> <?= formatearCOP($p['precio_compra']) ?></small>
+                            <small class="text-muted d-block mt-1" id="preview_costo"><?= htmlspecialchars($monedaEmpresa ?? '$') ?> <?= formatearCOP($p['precio_compra'] ?? 0) ?></small>
                         </div>
                         <div class="col-md-3">
                             <label class="form-label fw-bold text-success">Precio Venta <span class="text-danger">*</span></label>
                             <div class="input-group shadow-sm">
                                 <span class="input-group-text bg-success text-white border-success"><?= htmlspecialchars($monedaEmpresa ?? '$') ?></span>
-                                <input type="number" step="1" id="precio_venta" name="precio_venta" class="form-control fw-bold border-success" required value="<?= round($p['precio_venta']) ?>" oninput="actualizarFormatoMoneda(this, 'preview_venta')">
+                                <input type="number" step="1" id="precio_venta" name="precio_venta" class="form-control fw-bold border-success" required value="<?= round((float) ($p['precio_venta'] ?? 0)) ?>" oninput="actualizarFormatoMoneda(this, 'preview_venta')">
                             </div>
-                            <small class="text-success fw-bold d-block mt-1" id="preview_venta"><?= htmlspecialchars($monedaEmpresa ?? '$') ?> <?= formatearCOP($p['precio_venta']) ?></small>
+                            <small class="text-success fw-bold d-block mt-1" id="preview_venta"><?= htmlspecialchars($monedaEmpresa ?? '$') ?> <?= formatearCOP($p['precio_venta'] ?? 0) ?></small>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Descripción</label>
-                            <input type="text" name="descripcion" class="form-control" value="<?= htmlspecialchars($p['descripcion']) ?>">
+                            <input type="text" name="descripcion" class="form-control" value="<?= htmlspecialchars($p['descripcion'] ?? '') ?>">
                         </div>
                     </div>
 
@@ -173,16 +179,16 @@
                                             <td>
                                                 <input type="hidden" name="var_id[]" value="<?= $v['id'] ?>">
                                                 
-                                                <span class="fw-bold badge bg-light text-dark border me-1"><?= htmlspecialchars($v['talla']) ?></span>
-                                                <span class="text-muted"><?= htmlspecialchars($v['color']) ?></span>
+                                                <span class="fw-bold badge bg-light text-dark border me-1"><?= htmlspecialchars($v['talla'] ?? '') ?></span>
+                                                <span class="text-muted"><?= htmlspecialchars($v['color'] ?? '') ?></span>
                                             </td>
                                             <td>
                                                 <input type="number" name="var_stock[]" class="form-control form-control-sm fw-bold text-center" 
-                                                       value="<?= $v['stock_actual'] ?>" min="0" required>
+                                                       value="<?= (int) ($v['stock_actual'] ?? 0) ?>" min="0" required>
                                             </td>
                                             <td>
                                                 <input type="text" name="var_codigo[]" class="form-control form-control-sm font-monospace" 
-                                                       value="<?= $v['codigo_barras_variante'] ?>" placeholder="Generar auto...">
+                                                       value="<?= htmlspecialchars($v['codigo_barras_variante'] ?? '') ?>" placeholder="Generar auto...">
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
