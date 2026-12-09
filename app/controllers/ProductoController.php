@@ -254,6 +254,14 @@ class ProductoController {
 
         $productos = $productoModel->obtenerProductosTienda();
         $empresa   = $empresaModel->obtener() ?: [];
+
+        if (isset($_GET['diagnostico']) && $_GET['diagnostico'] == '1') {
+            header('Content-Type: application/json; charset=utf-8');
+            $generator = new CatalogoPdfGenerator();
+            echo json_encode($generator->diagnosticarImagenes($productos, $empresa), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         $forzarDescarga = isset($_GET['descargar']) && $_GET['descargar'] == '1';
 
         CatalogoPdfGenerator::descargarCatalogo($productos, $empresa, $forzarDescarga);

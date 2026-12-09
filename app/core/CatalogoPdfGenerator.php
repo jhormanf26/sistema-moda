@@ -472,7 +472,12 @@ class CatalogoPdfGenerator
         $type = $info[2];
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         $esJpgCompatible = ($type === IMAGETYPE_JPEG && in_array($ext, ['jpg', 'jpeg'], true));
-        $esPngCompatible = ($type === IMAGETYPE_PNG && $ext === 'png' && !$this->esPngEntrelazado($path));
+        $esPngCompatible = ($type === IMAGETYPE_PNG && $ext === 'png' && !$this->esPngEntrelazado($path) && !$this->esPngComplejo($path));
+
+        // Usar directamente JPEG o PNG estándar sin pasar por GD ni temporales si tiene tamaño razonable
+        if (($esJpgCompatible || $esPngCompatible) && max((int) $info[0], (int) $info[1]) <= 1800) {
+            return $path;
+        }
 
         // Redimensionar/convertir imágenes grandes, WebP, PNG RGBA o extensiones mixtas a JPEG ligero para WhatsApp
         if (function_exists('imagecreatetruecolor')) {
@@ -514,7 +519,7 @@ class CatalogoPdfGenerator
             }
         }
 
-        if ($esJpgCompatible || $esPngCompatible) {
+        if ($esJpgCompatible || ($type === IMAGETYPE_PNG && $ext === 'png' && !$this->esPngEntrelazado($path))) {
             return $path;
         }
 
@@ -616,16 +621,25 @@ class CatalogoPdfGenerator
      */
     private function obtenerBytesUrl(string $url): ?string
     {
+        $headers = [];
+        if (strpos($url, 'http://127.0.0.1/') === 0 && !empty($_SERVER['HTTP_HOST'])) {
+            $headers[] = 'Host: ' . $_SERVER['HTTP_HOST'];
+        }
+
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
-            curl_setopt_array($ch, [
+            $opts = [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_FOLLOWLOCATION => true,
                 CURLOPT_TIMEOUT => 4,
                 CURLOPT_CONNECTTIMEOUT => 2,
                 CURLOPT_SSL_VERIFYPEER => false,
                 CURLOPT_SSL_VERIFYHOST => 0,
-            ]);
+            ];
+            if (!empty($headers)) {
+                $opts[CURLOPT_HTTPHEADER] = $headers;
+            }
+            curl_setopt_array($ch, $opts);
             $data = curl_exec($ch);
             $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
@@ -634,12 +648,63 @@ class CatalogoPdfGenerator
             }
         }
 
+        $httpOpts = ['timeout' => 4, 'ignore_errors' => false];
+        if (!empty($headers)) {
+            $httpOpts['header'] = implode("\r\n", $headers) . "\r\n";
+        }
         $ctx = stream_context_create([
-            'http' => ['timeout' => 4, 'ignore_errors' => false],
+            'http' => $httpOpts,
             'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false],
         ]);
         $data = @file_get_contents($url, false, $ctx);
         return $data !== false ? $data : null;
+    }
+
+    /**
+     * Genera un reporte diagnóstico del entorno y resolución de imágenes del catálogo PDF.
+     *
+     * @param array       $productos Lista de productos activos.
+     * @param array       $empresa   Datos de la empresa.
+     * @param string|null $publicDir Directorio public/ base.
+     * @return array Datos diagnósticos por producto y entorno.
+     */
+    public function diagnosticarImagenes(array $productos, array $empresa, ?string $publicDir = null): array
+    {
+        $resolvedPublic = $publicDir ?? (realpath(__DIR__ . '/../../public') ?: '../public');
+        $this->tempFiles = [];
+
+        $report = [
+            'php_version' => PHP_VERSION,
+            'public_dir' => $resolvedPublic,
+            'document_root' => $_SERVER['DOCUMENT_ROOT'] ?? null,
+            'base_url' => defined('BASE_URL') ? BASE_URL : null,
+            'sys_temp_dir' => sys_get_temp_dir(),
+            'gd_loaded' => extension_loaded('gd'),
+            'gd_info' => function_exists('gd_info') ? gd_info() : null,
+            'logo_bd' => $empresa['logo'] ?? null,
+            'logo_resuelto' => !empty($empresa['logo'])
+                ? $this->prepararImagenPdf($resolvedPublic . '/' . ltrim((string) $empresa['logo'], '/'), $resolvedPublic, ltrim((string) $empresa['logo'], '/'))
+                : null,
+            'productos' => [],
+        ];
+
+        foreach ($productos as $p) {
+            $imgPrincipal = (string) ($p['imagen'] ?? '');
+            $cleanRel = ltrim(trim($imgPrincipal), '/');
+            $local = $cleanRel !== '' ? $this->resolverRutaLocal($resolvedPublic . '/' . $cleanRel, $resolvedPublic, $cleanRel) : null;
+            $prepared = $cleanRel !== '' ? $this->prepararImagenPdf($resolvedPublic . '/' . $cleanRel, $resolvedPublic, $cleanRel) : null;
+            $report['productos'][] = [
+                'id' => $p['id'] ?? null,
+                'nombre' => $p['nombre'] ?? '',
+                'imagen_bd' => $imgPrincipal,
+                'galeria_count' => isset($p['imagenes']) && is_array($p['imagenes']) ? count($p['imagenes']) : 0,
+                'ruta_local' => $local,
+                'preparada_pdf' => $prepared,
+            ];
+        }
+
+        $this->limpiarTemporales();
+        return $report;
     }
 
     /**

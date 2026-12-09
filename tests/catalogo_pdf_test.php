@@ -123,5 +123,11 @@ if (strpos($genSrc, 'descargarImagenRemota') === false || strpos($genSrc, "outpu
     exit(1);
 }
 
+$diag = $generator->diagnosticarImagenes([], $empresa, $root . '/public');
+if (!isset($diag['php_version']) || !array_key_exists('logo_resuelto', $diag)) {
+    echo "FAIL: diagnosticarImagenes() debe retornar el diagnóstico del entorno y logo.\n";
+    exit(1);
+}
+
 echo "SUCCESS: Generador de Catálogo PDF, rutas y botones validados correctamente.\n";
 exit(0);
