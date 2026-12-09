@@ -1,14 +1,15 @@
 FROM php:8.2-apache
 
-# Instalación de dependencias y extensiones de PHP necesarias (pdo_mysql, gd)
+# Instalación de dependencias y extensiones de PHP necesarias (pdo_mysql, gd con JPEG/PNG/WebP)
 RUN apt-get update && apt-get install -y \
     libpng-dev \
     libjpeg-dev \
     libfreetype6-dev \
+    libwebp-dev \
     libzip-dev \
     zip \
     unzip \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install pdo pdo_mysql gd zip
 
 # Habilitar mod_rewrite en Apache

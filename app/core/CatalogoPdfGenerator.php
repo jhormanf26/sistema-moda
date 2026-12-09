@@ -330,17 +330,39 @@ class CatalogoPdfGenerator
         $pdf->SetDrawColor(235, 238, 245);
         $pdf->Rect($imgBoxX, $imgBoxY, $imgBoxW, $imgBoxH, 'DF');
 
-        $imgRel = !empty($producto['imagen'])
-            ? (string) $producto['imagen']
-            : (string) ($producto['imagenes'][0]['ruta_imagen'] ?? '');
-        $imgFullPath = $imgRel !== ''
-            ? $publicDir . '/' . ltrim($imgRel, '/')
-            : '';
-        $preparedImg = $imgFullPath !== '' ? $this->prepararImagenPdf($imgFullPath) : null;
+        $candidatos = [];
+        if (!empty($producto['imagen'])) {
+            $candidatos[] = (string) $producto['imagen'];
+        }
+        if (!empty($producto['imagenes']) && is_array($producto['imagenes'])) {
+            foreach ($producto['imagenes'] as $img) {
+                if (!empty($img['ruta_imagen'])) {
+                    $candidatos[] = (string) $img['ruta_imagen'];
+                }
+            }
+        }
 
+        $preparedImg = null;
+        foreach (array_unique($candidatos) as $candRel) {
+            $cleanRel = ltrim(trim($candRel), '/');
+            if (strpos($cleanRel, 'public/') === 0) {
+                $cleanRel = substr($cleanRel, 7);
+            }
+            if ($cleanRel === '') {
+                continue;
+            }
+            $preparedImg = $this->prepararImagenPdf($publicDir . '/' . $cleanRel);
+            if ($preparedImg !== null) {
+                break;
+            }
+        }
+
+        $dibujada = false;
         if ($preparedImg !== null) {
-            $this->dibujarImagenProporcional($pdf, $preparedImg, $imgBoxX + 1.5, $imgBoxY + 1.5, $imgBoxW - 3, $imgBoxH - 3);
-        } else {
+            $dibujada = $this->dibujarImagenProporcional($pdf, $preparedImg, $imgBoxX + 1.5, $imgBoxY + 1.5, $imgBoxW - 3, $imgBoxH - 3);
+        }
+
+        if (!$dibujada) {
             $pdf->SetXY($imgBoxX, $imgBoxY + ($imgBoxH / 2) - 3);
             $pdf->SetFont('Helvetica', '', 7.5);
             $pdf->SetTextColor(148, 163, 184);
@@ -400,10 +422,10 @@ class CatalogoPdfGenerator
         float $boxY,
         float $boxW,
         float $boxH
-    ): void {
+    ): bool {
         $info = @getimagesize($path);
         if (!$info || empty($info[0]) || empty($info[1])) {
-            return;
+            return false;
         }
 
         $ratio = min($boxW / $info[0], $boxH / $info[1]);
@@ -414,8 +436,10 @@ class CatalogoPdfGenerator
 
         try {
             $pdf->Image($path, $drawX, $drawY, $drawW, $drawH);
+            return true;
         } catch (Throwable $e) {
-            // Si una imagen tiene un formato interno corrupto, evitamos abortar todo el PDF
+            // Si una imagen tiene un formato interno incompatible con FPDF, evita abortar el catálogo
+            return false;
         }
     }
 
@@ -428,7 +452,27 @@ class CatalogoPdfGenerator
     private function prepararImagenPdf(string $path): ?string
     {
         if (!is_file($path)) {
-            return null;
+            $normalized = str_replace('\\', '/', $path);
+            $base = basename($normalized);
+            if (strpos($normalized, '/img/productos/') !== false) {
+                $alt = dirname($normalized, 3) . '/uploads/productos/' . $base;
+                if (is_file($alt)) {
+                    $path = $alt;
+                }
+            } elseif (strpos($normalized, '/uploads/productos/') !== false) {
+                $alt = dirname($normalized, 3) . '/img/productos/' . $base;
+                if (is_file($alt)) {
+                    $path = $alt;
+                }
+            } elseif (strpos($normalized, '/img/') !== false) {
+                $alt = dirname($normalized, 2) . '/uploads/logos/' . $base;
+                if (is_file($alt)) {
+                    $path = $alt;
+                }
+            }
+            if (!is_file($path)) {
+                return null;
+            }
         }
 
         $info = @getimagesize($path);
@@ -444,14 +488,14 @@ class CatalogoPdfGenerator
             return $path;
         }
 
-        // PNG no entrelazado con extensión correcta
-        if ($type === IMAGETYPE_PNG && $ext === 'png' && !$this->esPngEntrelazado($path)) {
+        // PNG estándar sin alfa/entrelazado/16-bits con extensión correcta
+        if ($type === IMAGETYPE_PNG && $ext === 'png' && !$this->esPngEntrelazado($path) && !$this->esPngComplejo($path)) {
             return $path;
         }
 
-        // Convertir WebP, PNG entrelazado o extensiones inconsistentes a JPEG temporal mediante GD
+        // Convertir WebP, PNG con alfa/entrelazado o extensiones inconsistentes a JPEG temporal mediante GD
         if (!function_exists('imagecreatetruecolor')) {
-            return null;
+            return ($type === IMAGETYPE_PNG && $ext === 'png' && !$this->esPngEntrelazado($path)) ? $path : null;
         }
 
         $srcImg = match ($type) {
@@ -503,6 +547,30 @@ class CatalogoPdfGenerator
         fclose($handle);
 
         return strlen($header) >= 29 && ord($header[28]) === 1;
+    }
+
+    /**
+     * Detecta si un PNG tiene profundidad mayor a 8 bits o canal alfa (colorType 4 o 6).
+     *
+     * @param string $path Ruta del archivo PNG.
+     * @return bool True si requiere normalización a JPEG plano.
+     */
+    private function esPngComplejo(string $path): bool
+    {
+        $handle = @fopen($path, 'rb');
+        if (!$handle) {
+            return false;
+        }
+        $header = fread($handle, 29);
+        fclose($handle);
+
+        if (strlen($header) < 26) {
+            return false;
+        }
+        $bitDepth = ord($header[24]);
+        $colorType = ord($header[25]);
+
+        return $bitDepth > 8 || $colorType === 4 || $colorType === 6;
     }
 
     /**

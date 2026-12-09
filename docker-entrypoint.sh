@@ -51,7 +51,10 @@ if [ -d "$IMG_DIR/productos" ] && [ ! -L "$IMG_DIR/productos" ]; then
             cp -a "$file" "$UPLOADS_DIR/productos/$base"
         fi
     done
-    rm -rf "$IMG_DIR/productos"
+    # Evitar fallo si el usuario montó un volumen directamente en /public/img/productos
+    if rm -rf "$IMG_DIR/productos" 2>/dev/null; then
+        ln -s "$UPLOADS_DIR/productos" "$IMG_DIR/productos"
+    fi
 fi
 
 if [ ! -e "$IMG_DIR/productos" ]; then

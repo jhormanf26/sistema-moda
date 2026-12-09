@@ -12,6 +12,59 @@ if (!function_exists('formatearCOP')) {
         return number_format((float)$monto, 0, ',', '.');
     }
 }
+
+if (!function_exists('resolverUrlImagenTienda')) {
+    /**
+     * Resuelve la URL pública de la imagen de un producto usando su ruta principal o galería,
+     * soportando rutas legadas (img/productos/) y unificadas (uploads/productos/).
+     *
+     * @param array  $producto    Registro del producto con 'imagen' y opcionalmente 'imagenes'.
+     * @param string $publicDir   Ruta física absoluta al directorio public/.
+     * @param string $fallbackUrl URL de respaldo cuando no hay imagen configurada.
+     * @return string URL lista para renderizar en el atributo src.
+     */
+    function resolverUrlImagenTienda(array $producto, string $publicDir, string $fallbackUrl): string
+    {
+        $candidatos = [];
+        if (!empty($producto['imagen'])) {
+            $candidatos[] = ltrim((string) $producto['imagen'], '/');
+        }
+        if (!empty($producto['imagenes']) && is_array($producto['imagenes'])) {
+            foreach ($producto['imagenes'] as $img) {
+                if (!empty($img['ruta_imagen'])) {
+                    $candidatos[] = ltrim((string) $img['ruta_imagen'], '/');
+                }
+            }
+        }
+
+        foreach ($candidatos as $relPath) {
+            if ($relPath === '' || substr($relPath, -1) === '/') {
+                continue;
+            }
+            if (is_file($publicDir . '/' . $relPath)) {
+                return BASE_URL . '/' . htmlspecialchars($relPath);
+            }
+            $base = basename($relPath);
+            if (strpos($relPath, 'img/productos/') === 0 && is_file($publicDir . '/uploads/productos/' . $base)) {
+                return BASE_URL . '/uploads/productos/' . htmlspecialchars($base);
+            }
+            if (strpos($relPath, 'uploads/productos/') === 0 && is_file($publicDir . '/img/productos/' . $base)) {
+                return BASE_URL . '/img/productos/' . htmlspecialchars($base);
+            }
+        }
+
+        // Si tiene ruta válida registrada en BD, permitir que el navegador la solicite (onerror hará fallback si 404)
+        foreach ($candidatos as $relPath) {
+            if ($relPath !== '' && substr($relPath, -1) !== '/' && pathinfo($relPath, PATHINFO_EXTENSION) !== '') {
+                return BASE_URL . '/' . htmlspecialchars($relPath);
+            }
+        }
+
+        return $fallbackUrl;
+    }
+}
+
+$publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 2) . '/public');
 ?>
 <!DOCTYPE html>
 <html lang="es" class="scroll-smooth">
@@ -98,8 +151,15 @@ if (!function_exists('formatearCOP')) {
         <div class="max-w-[1440px] mx-auto px-3 sm:px-8 py-2.5 flex items-center justify-between gap-2 min-w-0">
             <!-- Logo Marca -->
             <a href="<?= BASE_URL ?>/tienda" class="flex items-center gap-2 group min-w-0 flex-1">
-                <?php if (!empty($empresa['logo']) && is_file('../public/' . ltrim($empresa['logo'], '/'))): ?>
-                    <img src="<?= BASE_URL ?>/<?= htmlspecialchars(ltrim($empresa['logo'], '/')) ?>" alt="Logo" class="h-8 sm:h-10 w-auto object-contain flex-shrink-0">
+                <?php
+                    $logoRel = !empty($empresa['logo']) ? ltrim((string) $empresa['logo'], '/') : '';
+                    $logoBase = $logoRel !== '' ? basename($logoRel) : '';
+                    if ($logoRel !== '' && !is_file($publicBaseDir . '/' . $logoRel) && is_file($publicBaseDir . '/uploads/logos/' . $logoBase)) {
+                        $logoRel = 'uploads/logos/' . $logoBase;
+                    }
+                ?>
+                <?php if ($logoRel !== ''): ?>
+                    <img src="<?= BASE_URL ?>/<?= htmlspecialchars($logoRel) ?>" alt="Logo" onerror="this.style.display='none'" class="h-8 sm:h-10 w-auto object-contain flex-shrink-0">
                 <?php else: ?>
                     <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-slate-900 flex items-center justify-center text-[#c267de] shadow-md flex-shrink-0">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -502,11 +562,9 @@ if (!function_exists('formatearCOP')) {
                 <div id="grid-productos" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
                     <?php foreach ($productos as $p): ?>
                         <?php 
-                            // 1. Manejo seguro de imagen (Validación is_file para evitar cargar carpetas o directorios)
-                            $imgPath = !empty($p['imagen']) ? ltrim($p['imagen'], '/') : '';
-                            $imgRuta = (!empty($imgPath) && is_file('../public/' . $imgPath)) 
-                                ? BASE_URL . '/' . htmlspecialchars($imgPath) 
-                                : 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=500&q=80';
+                            // 1. Resolución robusta de imagen principal o primera imagen de galería
+                            $fallbackImgUrl = 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=500&q=80';
+                            $imgRuta = resolverUrlImagenTienda($p, $publicBaseDir, $fallbackImgUrl);
 
                             // 2. Lógica de variaciones de stock y etiquetas llamativas
                             $stock = intval($p['stock_total']);
@@ -968,11 +1026,16 @@ if (!function_exists('formatearCOP')) {
                         const modal = document.getElementById('quickview-modal');
                         const container = document.getElementById('quickview-content');
 
-                        const mainImg = p.imagen ? `${BASE_URL_APP}/${p.imagen}` : 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=500&q=80';
                         const fallbackImg = 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=500&q=80';
                         const galeriaRutas = (p.imagenes && p.imagenes.length > 0)
                             ? p.imagenes.map(img => `${BASE_URL_APP}/${img.ruta_imagen}`)
-                            : [mainImg];
+                            : [];
+                        const mainImg = p.imagen
+                            ? `${BASE_URL_APP}/${p.imagen}`
+                            : (galeriaRutas.length > 0 ? galeriaRutas[0] : fallbackImg);
+                        if (galeriaRutas.length === 0) {
+                            galeriaRutas.push(mainImg);
+                        }
 
                         let galeriaHTML = `
                             <div class="relative group cursor-zoom-in rounded-2xl overflow-hidden bg-slate-100 border">

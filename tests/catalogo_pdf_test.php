@@ -21,8 +21,10 @@ $tmpPublicDir = sys_get_temp_dir() . '/sistema_moda_pdf_test_' . uniqid();
 mkdir($tmpPublicDir . '/uploads/productos', 0777, true);
 
 $imgRel = 'uploads/productos/test_prod.png';
+$imgRel2 = 'uploads/productos/test_prod_2.png';
 $png1x1Base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 file_put_contents($tmpPublicDir . '/' . $imgRel, base64_decode($png1x1Base64));
+file_put_contents($tmpPublicDir . '/' . $imgRel2, base64_decode($png1x1Base64));
 
 $empresa = [
     'nombre'    => 'YERALIN SHOP',
@@ -52,19 +54,43 @@ $productosActivos = [
         'imagen'           => 'uploads/productos/no_existe.png',
         'stock_total'      => 0,
     ],
+    [
+        'id'               => 3,
+        'nombre'           => 'Camisa Oxford Respaldo Galería',
+        'descripcion'      => 'Resuelve ruta alterna o primera imagen de galería si la principal falla.',
+        'precio_venta'     => 80,
+        'categoria_nombre' => 'Accesorios',
+        'imagen'           => 'img/productos/inexistente.png',
+        'imagenes'         => [
+            ['ruta_imagen' => $imgRel2, 'es_principal' => 1],
+        ],
+        'stock_total'      => 19,
+    ],
 ];
 
 $generator = new CatalogoPdfGenerator();
 $pdfBytes = $generator->generar($productosActivos, $empresa, $tmpPublicDir, 'S');
 
-// Limpiar imagen temporal
+// Limpiar imágenes temporales
 @unlink($tmpPublicDir . '/' . $imgRel);
+@unlink($tmpPublicDir . '/' . $imgRel2);
 @rmdir($tmpPublicDir . '/uploads/productos');
 @rmdir($tmpPublicDir . '/uploads');
 @rmdir($tmpPublicDir);
 
 if (strpos($pdfBytes, '%PDF-') !== 0 || strlen($pdfBytes) < 1000) {
     echo "FAIL: El PDF generado no tiene cabecera %PDF- válida o está incompleto.\n";
+    exit(1);
+}
+
+if (substr_count($pdfBytes, '/Subtype /Image') < 2) {
+    echo "FAIL: El PDF debería incrustar las imágenes válidas (incluyendo el respaldo de galería).\n";
+    exit(1);
+}
+
+$dockerfile = file_get_contents($root . '/Dockerfile');
+if (strpos($dockerfile, 'libwebp-dev') === false || strpos($dockerfile, '--with-webp') === false) {
+    echo "FAIL: Dockerfile debe incluir libwebp-dev y --with-webp para soportar imágenes WebP en el PDF.\n";
     exit(1);
 }
 
