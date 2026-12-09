@@ -539,10 +539,10 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
                         <span class="material-symbols-outlined absolute left-3 top-2.5 text-slate-400 text-[18px]">search</span>
                         <input type="text" id="live-search" placeholder="Filtrar productos..." onkeyup="filtrarProductosEnVivo()" class="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#c267de] shadow-sm">
                     </div>
-                    <a href="<?= BASE_URL ?>/tienda/catalogoPdf" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#c267de] hover:bg-[#ab51c8] text-white font-headline font-bold text-xs shadow-sm transition-all flex-shrink-0" title="Descargar catálogo PDF con productos activos para enviar por WhatsApp">
+                    <button type="button" onclick="abrirCatalogoPdfModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#c267de] hover:bg-[#ab51c8] text-white font-headline font-bold text-xs shadow-sm transition-all flex-shrink-0" title="Ver catálogo PDF con productos activos antes de descargar">
                         <span class="material-symbols-outlined text-[17px]">picture_as_pdf</span>
                         <span>Catálogo PDF</span>
-                    </a>
+                    </button>
                     <div class="hidden sm:block">
                         <?= renderToggleSeccionBtn('sec-catalogo') ?>
                     </div>
@@ -835,6 +835,37 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
         </div>
     </div>
 
+    <!-- MODAL DE VISTA PREVIA DEL CATÁLOGO PDF -->
+    <div id="catalogo-pdf-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-2 sm:p-6">
+        <div class="bg-white rounded-2xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+            <div class="px-4 sm:px-6 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 border-b border-slate-800">
+                <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[#c267de] text-[22px]">picture_as_pdf</span>
+                    <div>
+                        <h3 class="font-headline font-bold text-sm leading-tight">Vista Previa — Catálogo PDF</h3>
+                        <p class="text-[11px] text-slate-400">Revisa tus productos activos y descárgalo para enviar por WhatsApp</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="<?= BASE_URL ?>/tienda/catalogoPdf" target="_blank" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors">
+                        <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+                        <span class="hidden sm:inline">Abrir en pestaña</span>
+                    </a>
+                    <a href="<?= BASE_URL ?>/tienda/catalogoPdf?descargar=1" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#c267de] hover:bg-[#ab51c8] text-white text-xs font-bold shadow-sm transition-colors">
+                        <span class="material-symbols-outlined text-[16px]">download</span>
+                        <span>Descargar PDF</span>
+                    </a>
+                    <button type="button" onclick="cerrarCatalogoPdfModal()" title="Cerrar" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors">
+                        <span class="material-symbols-outlined text-[18px]">close</span>
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 bg-slate-100 relative">
+                <iframe id="catalogo-pdf-iframe" src="" class="w-full h-full border-0" title="Vista previa del catálogo PDF"></iframe>
+            </div>
+        </div>
+    </div>
+
     <!-- JAVASCRIPT LÓGICA DE TIENDA & CARRITO -->
     <script>
         const MONEDA = '<?= $empresa['moneda'] ?? "$" ?>';
@@ -862,6 +893,14 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
         }
 
         function agregarAlCarrito(producto, variante = null, cantidad = 1) {
+            const stockDisponible = variante
+                ? parseInt(variante.stock_actual || 0, 10)
+                : parseInt(producto.stock_total || 0, 10);
+            if (isNaN(stockDisponible) || stockDisponible <= 0) {
+                alert('Este producto está agotado y no puede agregarse al carrito.');
+                return;
+            }
+
             const varId = variante ? variante.id : (producto.variante_id || null);
             const varTexto = variante 
                 ? [variante.talla ? 'Talla ' + variante.talla : '', variante.color || ''].filter(Boolean).join(' / ')
@@ -997,6 +1036,26 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
             window.open(url, '_blank');
         }
 
+        /**
+         * Actualiza el estado visual y habilitación del botón Agregar al Carrito en Vista Rápida.
+         * @param {number} stockDisponible Stock disponible de la variante o producto actual.
+         * @returns {void}
+         */
+        function actualizarBotonCarritoModal(stockDisponible) {
+            const btn = document.getElementById('qv-add-to-cart-btn');
+            if (!btn) return;
+
+            const agotado = isNaN(stockDisponible) || stockDisponible <= 0;
+            btn.disabled = agotado;
+            if (agotado) {
+                btn.className = 'w-full bg-slate-200 text-slate-400 font-headline font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 cursor-not-allowed';
+                btn.innerHTML = '<span class="material-symbols-outlined text-[18px]">block</span><span>Agotado</span>';
+            } else {
+                btn.className = 'w-full bg-[#c267de] hover:bg-[#ab51c8] text-white font-headline font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all';
+                btn.innerHTML = '<span class="material-symbols-outlined text-[18px]">add_shopping_cart</span><span>Agregar al Carrito</span>';
+            }
+        }
+
         function seleccionarVarianteModal(variante, btnElement) {
             varianteActual = variante;
             document.querySelectorAll('.qv-var-btn').forEach(b => {
@@ -1006,12 +1065,13 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
             btnElement.classList.remove('bg-slate-50', 'text-slate-700', 'border-slate-200');
             btnElement.classList.add('bg-[#c267de]', 'text-white', 'border-[#c267de]');
 
+            const s = parseInt(variante.stock_actual || 0, 10);
             const stockEl = document.getElementById('qv-var-stock');
             if (stockEl) {
-                const s = parseInt(variante.stock_actual);
                 stockEl.innerText = s > 0 ? `Stock disponible: ${s} unid.` : `Agotado en esta opción`;
                 stockEl.className = s > 0 ? 'text-emerald-600 text-[11px] font-bold' : 'text-rose-600 text-[11px] font-bold';
             }
+            actualizarBotonCarritoModal(s);
         }
 
         function abrirQuickView(id) {
@@ -1021,7 +1081,17 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
                     if (data.status === 'success') {
                         const p = data.producto;
                         productoActualModal = p;
-                        varianteActual = (p.variantes && p.variantes.length > 0) ? p.variantes[0] : null;
+                        let defaultIdx = 0;
+                        if (p.variantes && p.variantes.length > 0) {
+                            const disponibleIdx = p.variantes.findIndex(v => parseInt(v.stock_actual || 0, 10) > 0);
+                            defaultIdx = disponibleIdx >= 0 ? disponibleIdx : 0;
+                            varianteActual = p.variantes[defaultIdx];
+                        } else {
+                            varianteActual = null;
+                        }
+                        const stockInicial = varianteActual
+                            ? parseInt(varianteActual.stock_actual || 0, 10)
+                            : parseInt(p.stock_total || 0, 10);
 
                         const modal = document.getElementById('quickview-modal');
                         const container = document.getElementById('quickview-content');
@@ -1065,23 +1135,28 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
                         // Generar selector de variantes (Talla / Color)
                         let variantesHTML = '';
                         if (p.variantes && p.variantes.length > 0) {
+                            const initVarStock = parseInt(p.variantes[defaultIdx].stock_actual || 0, 10);
+                            const initStockClass = initVarStock > 0 ? 'text-emerald-600' : 'text-rose-600';
+                            const initStockText = initVarStock > 0 ? `Stock: ${initVarStock} unid.` : 'Agotado en esta opción';
                             variantesHTML = `
                                 <div class="space-y-2 pt-2 border-t border-slate-100">
                                     <label class="text-xs font-bold text-slate-800 flex items-center justify-between">
                                         <span>Seleccionar Talla / Presentación:</span>
-                                        <span id="qv-var-stock" class="text-emerald-600 text-[11px] font-bold">
-                                            Stock: ${p.variantes[0].stock_actual} unid.
+                                        <span id="qv-var-stock" class="${initStockClass} text-[11px] font-bold">
+                                            ${initStockText}
                                         </span>
                                     </label>
                                     <div class="flex flex-wrap gap-2">
                                         ${p.variantes.map((v, idx) => {
                                             const label = [v.talla ? 'Talla ' + v.talla : '', v.color || ''].filter(Boolean).join(' - ') || `Opción ${idx+1}`;
-                                            const disabled = parseInt(v.stock_actual) <= 0 ? 'opacity-40 pointer-events-none' : '';
+                                            const sinStock = parseInt(v.stock_actual || 0, 10) <= 0;
+                                            const disabled = sinStock ? 'opacity-40 pointer-events-none' : '';
+                                            const selectedClass = idx === defaultIdx ? 'bg-[#c267de] text-white border-[#c267de]' : 'bg-slate-50 text-slate-700 border-slate-200';
                                             return `
                                                 <button type="button" 
                                                         onclick='seleccionarVarianteModal(${JSON.stringify(v)}, this)' 
-                                                        class="qv-var-btn px-3 py-1.5 rounded-xl border text-xs font-headline font-bold transition-all ${idx === 0 ? 'bg-[#c267de] text-white border-[#c267de]' : 'bg-slate-50 text-slate-700 border-slate-200'} ${disabled}">
-                                                    ${label} ${parseInt(v.stock_actual) <= 0 ? '(Agotado)' : ''}
+                                                        class="qv-var-btn px-3 py-1.5 rounded-xl border text-xs font-headline font-bold transition-all ${selectedClass} ${disabled}">
+                                                    ${label} ${sinStock ? '(Agotado)' : ''}
                                                 </button>
                                             `;
                                         }).join('')}
@@ -1100,13 +1175,14 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
                                     <p class="text-xs text-slate-600 leading-relaxed">${p.descripcion || 'Sin descripción adicional.'}</p>
                                     ${variantesHTML}
                                 </div>
-                                <button onclick='agregarAlCarrito(productoActualModal, varianteActual); cerrarQuickView();' class="w-full bg-[#c267de] hover:bg-[#ab51c8] text-white font-headline font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all">
+                                <button id="qv-add-to-cart-btn" type="button" onclick='agregarAlCarrito(productoActualModal, varianteActual); cerrarQuickView();' class="w-full bg-[#c267de] hover:bg-[#ab51c8] text-white font-headline font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all">
                                     <span class="material-symbols-outlined text-[18px]">add_shopping_cart</span>
                                     <span>Agregar al Carrito</span>
                                 </button>
                             </div>
                         `;
 
+                        actualizarBotonCarritoModal(stockInicial);
                         modal.classList.remove('hidden');
                     }
                 });
@@ -1321,6 +1397,13 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
             });
 
             document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    const pdfModal = document.getElementById('catalogo-pdf-modal');
+                    if (pdfModal && !pdfModal.classList.contains('hidden')) {
+                        cerrarCatalogoPdfModal();
+                        return;
+                    }
+                }
                 if (modal.classList.contains('hidden')) return;
                 if (e.key === 'Escape') cerrarLightbox();
                 if (e.key === 'ArrowLeft') navegarLightbox(-1);
@@ -1329,6 +1412,29 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
                 if (e.key === '-') zoomLightbox(-0.5);
             });
         })();
+
+        /**
+         * Abre la vista previa del Catálogo PDF dentro de un modal antes de descargar.
+         * @returns {void}
+         */
+        function abrirCatalogoPdfModal() {
+            const modal = document.getElementById('catalogo-pdf-modal');
+            const iframe = document.getElementById('catalogo-pdf-iframe');
+            if (!modal || !iframe) return;
+            iframe.src = `${BASE_URL_APP}/tienda/catalogoPdf?v=${Date.now()}`;
+            modal.classList.remove('hidden');
+        }
+
+        /**
+         * Cierra la vista previa del Catálogo PDF y limpia el iframe.
+         * @returns {void}
+         */
+        function cerrarCatalogoPdfModal() {
+            const modal = document.getElementById('catalogo-pdf-modal');
+            const iframe = document.getElementById('catalogo-pdf-iframe');
+            if (modal) modal.classList.add('hidden');
+            if (iframe) iframe.src = '';
+        }
 
         // Inicializar UI al cargar
         actualizarUI();
