@@ -727,6 +727,52 @@ if (!function_exists('formatearCOP')) {
         </div>
     </div>
 
+    <!-- LIGHTBOX VISOR DE IMAGEN AMPLIADA CON ZOOM Y ARRASTRE -->
+    <div id="image-lightbox-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[60] hidden flex flex-col justify-between select-none">
+        <!-- Barra Superior de Controles -->
+        <div class="flex items-center justify-between px-4 sm:px-6 py-3 bg-slate-900/70 border-b border-white/10 text-white z-20">
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-headline font-semibold text-slate-200 truncate">
+                <span class="material-symbols-outlined text-[#c267de] text-[20px]">photo_library</span>
+                <span id="lightbox-title" class="truncate">Vista ampliada</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <button type="button" onclick="zoomLightbox(-0.5)" title="Alejar" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">zoom_out</span>
+                </button>
+                <span id="lightbox-zoom-level" class="min-w-[52px] text-center text-xs font-bold bg-white/10 px-2.5 py-1.5 rounded-lg">100%</span>
+                <button type="button" onclick="zoomLightbox(0.5)" title="Acercar" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">zoom_in</span>
+                </button>
+                <button type="button" onclick="resetLightboxZoom()" title="Restablecer tamaño" class="px-2.5 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1 transition-colors">
+                    <span class="material-symbols-outlined text-[18px]">restart_alt</span>
+                    <span class="hidden sm:inline">1:1</span>
+                </button>
+                <button type="button" onclick="cerrarLightbox()" title="Cerrar (Esc)" class="w-9 h-9 rounded-xl bg-[#c267de] hover:bg-[#ab51c8] text-white flex items-center justify-center transition-colors ml-1">
+                    <span class="material-symbols-outlined text-[20px]">close</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Área Central Interactiva -->
+        <div id="lightbox-stage" class="relative flex-1 flex items-center justify-center overflow-hidden p-4 sm:p-8">
+            <button type="button" id="lightbox-prev-btn" onclick="navegarLightbox(-1)" title="Imagen anterior" class="hidden absolute left-3 sm:left-6 z-20 w-11 h-11 rounded-full bg-slate-900/75 hover:bg-[#c267de] text-white border border-white/20 flex items-center justify-center shadow-lg transition-all">
+                <span class="material-symbols-outlined text-[26px]">chevron_left</span>
+            </button>
+
+            <img id="lightbox-img" src="" alt="Vista ampliada" draggable="false" class="max-h-[78vh] max-w-[90vw] object-contain rounded-2xl shadow-2xl touch-none cursor-grab transition-transform duration-100 ease-out will-change-transform">
+
+            <button type="button" id="lightbox-next-btn" onclick="navegarLightbox(1)" title="Imagen siguiente" class="hidden absolute right-3 sm:right-6 z-20 w-11 h-11 rounded-full bg-slate-900/75 hover:bg-[#c267de] text-white border border-white/20 flex items-center justify-center shadow-lg transition-all">
+                <span class="material-symbols-outlined text-[26px]">chevron_right</span>
+            </button>
+        </div>
+
+        <!-- Barra Inferior de Ayuda -->
+        <div class="text-center py-2.5 px-4 text-[11px] text-slate-300 bg-slate-900/70 border-t border-white/10 z-20">
+            Rueda del mouse o botones para hacer zoom • Arrastra para mover la imagen • Doble clic para acercar/restablecer
+        </div>
+    </div>
+
     <!-- JAVASCRIPT LÓGICA DE TIENDA & CARRITO -->
     <script>
         const MONEDA = '<?= $empresa['moneda'] ?? "$" ?>';
@@ -919,16 +965,35 @@ if (!function_exists('formatearCOP')) {
                         const container = document.getElementById('quickview-content');
 
                         const mainImg = p.imagen ? `${BASE_URL_APP}/${p.imagen}` : 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=500&q=80';
-                        
-                        let galeriaHTML = `<img id="qv-main-img" src="${mainImg}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=500&q=80';" class="w-full aspect-square object-cover rounded-2xl bg-slate-100 border">`;
+                        const fallbackImg = 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=500&q=80';
+                        const galeriaRutas = (p.imagenes && p.imagenes.length > 0)
+                            ? p.imagenes.map(img => `${BASE_URL_APP}/${img.ruta_imagen}`)
+                            : [mainImg];
+
+                        let galeriaHTML = `
+                            <div class="relative group cursor-zoom-in rounded-2xl overflow-hidden bg-slate-100 border">
+                                <img id="qv-main-img"
+                                     src="${mainImg}"
+                                     onclick="abrirLightbox(this.src)"
+                                     onerror="this.onerror=null; this.src='${fallbackImg}';"
+                                     class="w-full aspect-square object-cover cursor-zoom-in transition-transform duration-300 group-hover:scale-[1.02]"
+                                     title="Haz clic para ampliar y hacer zoom">
+                                <button type="button"
+                                        onclick="abrirLightbox(document.getElementById('qv-main-img').src)"
+                                        class="absolute bottom-2.5 right-2.5 bg-slate-900/75 hover:bg-[#c267de] text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-xl flex items-center gap-1 shadow-md backdrop-blur-xs transition-colors">
+                                    <span class="material-symbols-outlined text-[16px]">zoom_in</span>
+                                    <span>Ampliar</span>
+                                </button>
+                            </div>
+                        `;
                         if (p.imagenes && p.imagenes.length > 0) {
                             galeriaHTML += `<div class="flex gap-2 mt-3 overflow-x-auto pb-1">`;
-                            p.imagenes.forEach(img => {
-                                const ruta = `${BASE_URL_APP}/${img.ruta_imagen}`;
-                                galeriaHTML += `<img src="${ruta}" onclick="document.getElementById('qv-main-img').src='${ruta}'" class="w-14 h-14 object-cover rounded-lg border cursor-pointer hover:opacity-80">`;
+                            galeriaRutas.forEach(ruta => {
+                                galeriaHTML += `<img src="${ruta}" onclick="document.getElementById('qv-main-img').src='${ruta}'" class="w-14 h-14 object-cover rounded-lg border cursor-pointer hover:border-[#c267de] hover:opacity-90 transition-all">`;
                             });
                             galeriaHTML += `</div>`;
                         }
+                        lightboxGalleryUrls = galeriaRutas;
 
                         // Generar selector de variantes (Talla / Color)
                         let variantesHTML = '';
@@ -1028,6 +1093,175 @@ if (!function_exists('formatearCOP')) {
                 }
             });
         }
+
+        let lightboxGalleryUrls = [];
+        let lightboxIndex = 0;
+        let lightboxScale = 1;
+        let lightboxPanX = 0;
+        let lightboxPanY = 0;
+        let lightboxDragging = false;
+        let lightboxDragStartX = 0;
+        let lightboxDragStartY = 0;
+
+        /**
+         * Aplica la transformación de escala y desplazamiento actual a la imagen del lightbox.
+         * @returns {void}
+         */
+        function aplicarTransformLightbox() {
+            const img = document.getElementById('lightbox-img');
+            const zoomLabel = document.getElementById('lightbox-zoom-level');
+            if (!img) return;
+
+            if (lightboxScale <= 1) {
+                lightboxPanX = 0;
+                lightboxPanY = 0;
+            }
+            img.style.transform = `translate(${lightboxPanX}px, ${lightboxPanY}px) scale(${lightboxScale})`;
+            img.style.cursor = lightboxScale > 1 ? (lightboxDragging ? 'grabbing' : 'grab') : 'zoom-in';
+            if (zoomLabel) {
+                zoomLabel.textContent = `${Math.round(lightboxScale * 100)}%`;
+            }
+        }
+
+        /**
+         * Abre el visor ampliado con soporte de zoom y desplazamiento para una imagen.
+         * @param {string} src URL de la imagen a mostrar.
+         * @returns {void}
+         */
+        function abrirLightbox(src) {
+            const modal = document.getElementById('image-lightbox-modal');
+            const img = document.getElementById('lightbox-img');
+            const titleEl = document.getElementById('lightbox-title');
+            const prevBtn = document.getElementById('lightbox-prev-btn');
+            const nextBtn = document.getElementById('lightbox-next-btn');
+            if (!modal || !img) return;
+
+            if (lightboxGalleryUrls.length === 0) {
+                lightboxGalleryUrls = [src];
+            }
+            const foundIdx = lightboxGalleryUrls.indexOf(src);
+            lightboxIndex = foundIdx >= 0 ? foundIdx : 0;
+
+            img.src = src;
+            if (titleEl) {
+                titleEl.textContent = productoActualModal ? productoActualModal.nombre : 'Vista ampliada';
+            }
+
+            const hasMultiple = lightboxGalleryUrls.length > 1;
+            if (prevBtn) prevBtn.classList.toggle('hidden', !hasMultiple);
+            if (nextBtn) nextBtn.classList.toggle('hidden', !hasMultiple);
+
+            resetLightboxZoom();
+            modal.classList.remove('hidden');
+        }
+
+        /**
+         * Cierra el visor ampliado de imágenes.
+         * @returns {void}
+         */
+        function cerrarLightbox() {
+            const modal = document.getElementById('image-lightbox-modal');
+            if (modal) modal.classList.add('hidden');
+            resetLightboxZoom();
+        }
+
+        /**
+         * Cambia entre las imágenes de la galería dentro del visor ampliado.
+         * @param {number} step Dirección del desplazamiento (-1 anterior, +1 siguiente).
+         * @returns {void}
+         */
+        function navegarLightbox(step) {
+            if (lightboxGalleryUrls.length <= 1) return;
+            lightboxIndex = (lightboxIndex + step + lightboxGalleryUrls.length) % lightboxGalleryUrls.length;
+            const nextUrl = lightboxGalleryUrls[lightboxIndex];
+            const img = document.getElementById('lightbox-img');
+            if (img) img.src = nextUrl;
+            const qvImg = document.getElementById('qv-main-img');
+            if (qvImg) qvImg.src = nextUrl;
+            resetLightboxZoom();
+        }
+
+        /**
+         * Modifica el nivel de zoom de la imagen en el visor ampliado.
+         * @param {number} delta Incremento o decremento de escala (ej. 0.5 o -0.5).
+         * @returns {void}
+         */
+        function zoomLightbox(delta) {
+            lightboxScale = Math.min(4, Math.max(1, Math.round((lightboxScale + delta) * 100) / 100));
+            aplicarTransformLightbox();
+        }
+
+        /**
+         * Restablece el zoom al 100% y centra la imagen en el visor.
+         * @returns {void}
+         */
+        function resetLightboxZoom() {
+            lightboxScale = 1;
+            lightboxPanX = 0;
+            lightboxPanY = 0;
+            aplicarTransformLightbox();
+        }
+
+        (function inicializarEventosLightbox() {
+            const stage = document.getElementById('lightbox-stage');
+            const img = document.getElementById('lightbox-img');
+            const modal = document.getElementById('image-lightbox-modal');
+            if (!stage || !img || !modal) return;
+
+            stage.addEventListener('wheel', function (e) {
+                e.preventDefault();
+                zoomLightbox(e.deltaY < 0 ? 0.35 : -0.35);
+            }, { passive: false });
+
+            img.addEventListener('dblclick', function (e) {
+                e.stopPropagation();
+                if (lightboxScale > 1) {
+                    resetLightboxZoom();
+                } else {
+                    lightboxScale = 2.5;
+                    aplicarTransformLightbox();
+                }
+            });
+
+            img.addEventListener('pointerdown', function (e) {
+                if (lightboxScale <= 1) return;
+                lightboxDragging = true;
+                lightboxDragStartX = e.clientX - lightboxPanX;
+                lightboxDragStartY = e.clientY - lightboxPanY;
+                img.setPointerCapture(e.pointerId);
+                aplicarTransformLightbox();
+            });
+
+            img.addEventListener('pointermove', function (e) {
+                if (!lightboxDragging) return;
+                lightboxPanX = e.clientX - lightboxDragStartX;
+                lightboxPanY = e.clientY - lightboxDragStartY;
+                aplicarTransformLightbox();
+            });
+
+            const stopDrag = function () {
+                if (!lightboxDragging) return;
+                lightboxDragging = false;
+                aplicarTransformLightbox();
+            };
+            img.addEventListener('pointerup', stopDrag);
+            img.addEventListener('pointercancel', stopDrag);
+
+            stage.addEventListener('click', function (e) {
+                if (e.target === stage) {
+                    cerrarLightbox();
+                }
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (modal.classList.contains('hidden')) return;
+                if (e.key === 'Escape') cerrarLightbox();
+                if (e.key === 'ArrowLeft') navegarLightbox(-1);
+                if (e.key === 'ArrowRight') navegarLightbox(1);
+                if (e.key === '+' || e.key === '=') zoomLightbox(0.5);
+                if (e.key === '-') zoomLightbox(-0.5);
+            });
+        })();
 
         // Inicializar UI al cargar
         actualizarUI();
