@@ -49,9 +49,19 @@
 
             <h2 class="fw-bold mb-4"><i class="bi bi-gear-fill"></i> Configuración del Negocio</h2>
 
-            <?php if (isset($_GET['msg'])): ?>
+            <?php if (isset($_GET['msg']) && $_GET['msg'] === 'success'): ?>
                 <div class="alert alert-success alert-dismissible fade show">
                     <i class="bi bi-check-circle-fill me-2"></i> Datos actualizados correctamente.
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <?php elseif (isset($_GET['msg']) && $_GET['msg'] === 'backup_restored'): ?>
+                <div class="alert alert-success alert-dismissible fade show">
+                    <i class="bi bi-cloud-check-fill me-2"></i> <?= htmlspecialchars($backupFlash ?? 'Sistema restaurado correctamente desde el archivo de respaldo.') ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <?php elseif (isset($_GET['msg']) && $_GET['msg'] === 'backup_error'): ?>
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i> <?= htmlspecialchars($backupFlash ?? 'No se pudo procesar el archivo de respaldo.') ?>
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             <?php endif; ?>
@@ -134,6 +144,52 @@
 
                     </form>
 
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0 mt-4" style="max-width: 800px;">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="m-0 text-primary fw-bold">
+                        <i class="bi bi-hdd-stack me-2"></i> Respaldo y Restauración Completa
+                    </h5>
+                    <span class="badge bg-info text-dark">Datos + Imágenes (.ZIP)</span>
+                </div>
+                <div class="card-body p-4">
+                    <p class="text-muted small mb-4">
+                        Descarga una copia completa de tu negocio (productos, variantes, stock por sucursal, categorías, clientes, proveedores, combos, ventas, compras, configuración e imágenes subidas) o sube un respaldo previo para recuperar todo ante cualquier pérdida.
+                    </p>
+
+                    <div class="row g-4 align-items-stretch">
+                        <div class="col-md-5">
+                            <div class="border rounded-3 p-3 h-100 bg-light d-flex flex-column justify-content-between">
+                                <div>
+                                    <h6 class="fw-bold mb-2"><i class="bi bi-cloud-arrow-down-fill text-success me-1"></i> Exportar Configuración</h6>
+                                    <p class="text-muted small mb-3">Genera un archivo <code>.zip</code> descargable con toda la base de datos y las fotos actuales.</p>
+                                </div>
+                                <a href="<?= BASE_URL ?>/config/exportarBackup" class="btn btn-success w-100 fw-semibold">
+                                    <i class="bi bi-download me-1"></i> Descargar Respaldo (.zip)
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="col-md-7">
+                            <div class="border border-warning-subtle rounded-3 p-3 h-100 bg-white d-flex flex-column justify-content-between">
+                                <div>
+                                    <h6 class="fw-bold mb-2"><i class="bi bi-cloud-arrow-up-fill text-primary me-1"></i> Importar / Restaurar Respaldo</h6>
+                                    <p class="text-muted small mb-3">Sube un archivo <code>.zip</code> o <code>.json</code> exportado previamente para dejar el sistema exactamente como estaba.</p>
+                                </div>
+                                <form action="<?= BASE_URL ?>/config/importarBackup" method="POST" enctype="multipart/form-data"
+                                      onsubmit="return confirm('Esto reemplazará los productos, categorías, clientes, movimientos e imágenes actuales por los del respaldo. ¿Deseas continuar?');">
+                                    <div class="input-group">
+                                        <input type="file" name="archivo_backup" class="form-control" accept=".zip,.json" required>
+                                        <button type="submit" class="btn btn-primary fw-semibold">
+                                            <i class="bi bi-arrow-clockwise me-1"></i> Restaurar Todo
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
