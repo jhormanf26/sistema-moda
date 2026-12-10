@@ -4,6 +4,8 @@ require_once __DIR__ . '/../core/Database.php';
 
 class Producto {
     private $conn;
+    /** @var int[] IDs de variantes que no pudieron eliminarse por tener historial. */
+    private array $variantesBloqueadas = [];
 
     /**
      * Inicializa el modelo de productos con la conexión proporcionada o la por defecto.
@@ -54,36 +56,9 @@ class Producto {
             
             $producto_id = $this->conn->lastInsertId();
 
-            $sqlVar = "INSERT INTO producto_variantes (producto_id, talla, color, codigo_barras_variante) 
-                       VALUES (:pid, :talla, :color, :cod_var)";
-            $stmtVar = $this->conn->prepare($sqlVar);
-
-            // Obtener todas las sucursales para inicializar stock
-            $stmtSuc = $this->conn->query("SELECT id FROM sucursales WHERE activo = 1");
-            $sucursales = $stmtSuc->fetchAll(PDO::FETCH_COLUMN);
-
-            $sqlInv = "INSERT INTO inventario_sucursales (sucursal_id, variante_id, stock_actual, stock_minimo) 
-                       VALUES (:sid, :vid, :stock, 5)";
-            $stmtInv = $this->conn->prepare($sqlInv);
-
-            foreach($variantes as $v) {
-                $codigo_var = !empty($v['codigo']) ? $v['codigo'] : $producto_id . '-' . $v['talla'] . '-' . substr($v['color'], 0, 3);
-                $stmtVar->execute([
-                    ':pid' => $producto_id,
-                    ':talla' => $v['talla'],
-                    ':color' => $v['color'],
-                    ':cod_var' => strtoupper($codigo_var)
-                ]);
-                $variante_id = $this->conn->lastInsertId();
-
-                foreach($sucursales as $s_id) {
-                    $stock_inicial = ($s_id == $sucursal_activa_id) ? $v['stock'] : 0;
-                    $stmtInv->execute([
-                        ':sid' => $s_id,
-                        ':vid' => $variante_id,
-                        ':stock' => $stock_inicial
-                    ]);
-                }
+            $sucursales = $this->obtenerSucursalesActivas($sucursal_activa_id);
+            foreach ($variantes as $v) {
+                $this->insertarVarianteConInventario((int) $producto_id, $v, (int) $sucursal_activa_id, $sucursales);
             }
 
             $this->conn->commit();
@@ -113,8 +88,28 @@ class Producto {
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    // 5. ACTUALIZAR
-    public function actualizar($id, $datos, $variantes_update = [], $sucursal_id = 1) {
+    /**
+     * Obtiene los IDs de variantes que no pudieron eliminarse en la última actualización por tener movimientos asociados.
+     *
+     * @return int[] Lista de IDs bloqueados.
+     */
+    public function getVariantesBloqueadas(): array {
+        return $this->variantesBloqueadas;
+    }
+
+    /**
+     * Actualiza un producto, sus variantes existentes, crea nuevas variantes y elimina variantes sin historial.
+     *
+     * @param int   $id                 ID del producto.
+     * @param array $datos              Datos generales del producto.
+     * @param array $variantes_update   Variantes existentes a actualizar.
+     * @param int   $sucursal_id        Sucursal activa donde se ajusta o inicializa el stock.
+     * @param array $nuevas_variantes   Nuevas variantes a registrar para el producto.
+     * @param array $eliminar_variantes IDs de variantes marcadas para eliminar.
+     * @return bool True si la transacción finalizó con éxito, false en caso de error SQL.
+     */
+    public function actualizar($id, $datos, $variantes_update = [], $sucursal_id = 1, $nuevas_variantes = [], $eliminar_variantes = []) {
+        $this->variantesBloqueadas = [];
         try {
             $this->conn->beginTransaction();
 
@@ -152,43 +147,21 @@ class Producto {
             }
             $stmt->execute($params);
 
+            $productoId = (int) $id;
+            $sucursalId = (int) $sucursal_id;
+
+            if (!empty($eliminar_variantes)) {
+                $this->eliminarVariantesSeguras($productoId, $eliminar_variantes);
+            }
+
             if (!empty($variantes_update)) {
-                $sqlVar = "UPDATE producto_variantes SET codigo_barras_variante = :cod 
-                           WHERE id = :vid AND producto_id = :pid";
-                $stmtVar = $this->conn->prepare($sqlVar);
+                $this->actualizarVariantesExistentes($productoId, $variantes_update, $sucursalId);
+            }
 
-                $sqlCheckInv = "SELECT id FROM inventario_sucursales WHERE variante_id = :vid AND sucursal_id = :sid";
-                $stmtCheckInv = $this->conn->prepare($sqlCheckInv);
-
-                $sqlInv = "UPDATE inventario_sucursales SET stock_actual = :stock 
-                           WHERE variante_id = :vid AND sucursal_id = :sid";
-                $stmtInv = $this->conn->prepare($sqlInv);
-
-                $sqlInsertInv = "INSERT INTO inventario_sucursales (sucursal_id, variante_id, stock_actual) 
-                                 VALUES (:sid, :vid, :stock)";
-                $stmtInsertInv = $this->conn->prepare($sqlInsertInv);
-
-                foreach ($variantes_update as $v) {
-                    $codVar = isset($v['codigo']) && trim((string) $v['codigo']) !== ''
-                        ? trim((string) $v['codigo'])
-                        : null;
-                    $vid = (int) ($v['id_variante'] ?? 0);
-                    $stockVal = isset($v['stock']) && $v['stock'] !== '' ? (int) $v['stock'] : 0;
-
-                    $stmtVar->execute([
-                        ':cod' => $codVar, ':vid' => $vid, ':pid' => (int) $id
-                    ]);
-
-                    $stmtCheckInv->execute([':vid' => $vid, ':sid' => (int) $sucursal_id]);
-                    if ($stmtCheckInv->fetch()) {
-                        $stmtInv->execute([
-                            ':stock' => $stockVal, ':vid' => $vid, ':sid' => (int) $sucursal_id
-                        ]);
-                    } else {
-                        $stmtInsertInv->execute([
-                            ':sid' => (int) $sucursal_id, ':vid' => $vid, ':stock' => $stockVal
-                        ]);
-                    }
+            if (!empty($nuevas_variantes)) {
+                $sucursales = $this->obtenerSucursalesActivas($sucursalId);
+                foreach ($nuevas_variantes as $nv) {
+                    $this->insertarVarianteConInventario($productoId, $nv, $sucursalId, $sucursales);
                 }
             }
 
@@ -201,6 +174,182 @@ class Producto {
             error_log('[Producto::actualizar] Error SQL: ' . $e->getMessage());
             return false;
         }
+    }
+
+    /**
+     * Retorna los IDs de las sucursales activas garantizando al menos la sucursal de respaldo.
+     *
+     * @param int $sucursalFallback ID de sucursal usada si no hay registros activos.
+     * @return int[] Lista de IDs de sucursales activas.
+     */
+    private function obtenerSucursalesActivas(int $sucursalFallback): array {
+        $stmtSuc = $this->conn->query("SELECT id FROM sucursales WHERE activo = 1");
+        $sucursales = array_map('intval', $stmtSuc->fetchAll(PDO::FETCH_COLUMN));
+        return !empty($sucursales) ? $sucursales : [$sucursalFallback];
+    }
+
+    /**
+     * Inserta una variante y su inventario inicial en todas las sucursales activas.
+     *
+     * @param int   $productoId       ID del producto padre.
+     * @param array $variante         Datos de variante (talla, color, stock, codigo).
+     * @param int   $sucursalActivaId ID de la sucursal que recibe el stock inicial.
+     * @param int[] $sucursales       IDs de todas las sucursales activas.
+     * @return void
+     * @throws PDOException Si falla la inserción en variante o inventario.
+     */
+    private function insertarVarianteConInventario(int $productoId, array $variante, int $sucursalActivaId, array $sucursales): void {
+        $talla = trim((string) ($variante['talla'] ?? ''));
+        $talla = $talla !== '' ? $talla : 'Única';
+
+        $color = trim((string) ($variante['color'] ?? ''));
+        $color = $color !== '' ? $color : 'Estándar';
+
+        $codigoBruto = trim((string) ($variante['codigo'] ?? ''));
+        $codigoVar = $codigoBruto !== ''
+            ? $codigoBruto
+            : $productoId . '-' . $talla . '-' . substr($color, 0, 3);
+
+        $stmtVar = $this->conn->prepare(
+            "INSERT INTO producto_variantes (producto_id, talla, color, codigo_barras_variante)
+             VALUES (:pid, :talla, :color, :cod_var)"
+        );
+        $stmtVar->execute([
+            ':pid' => $productoId,
+            ':talla' => $talla,
+            ':color' => $color,
+            ':cod_var' => strtoupper($codigoVar)
+        ]);
+        $varianteId = (int) $this->conn->lastInsertId();
+
+        $stockVal = max(0, (int) ($variante['stock'] ?? 0));
+        $stmtInv = $this->conn->prepare(
+            "INSERT INTO inventario_sucursales (sucursal_id, variante_id, stock_actual, stock_minimo)
+             VALUES (:sid, :vid, :stock, 5)"
+        );
+        foreach ($sucursales as $sId) {
+            $stockInicial = ($sId === $sucursalActivaId) ? $stockVal : 0;
+            $stmtInv->execute([
+                ':sid' => $sId,
+                ':vid' => $varianteId,
+                ':stock' => $stockInicial
+            ]);
+        }
+    }
+
+    /**
+     * Actualiza atributos, códigos de barras y stock por sucursal de variantes existentes.
+     *
+     * @param int   $productoId       ID del producto padre.
+     * @param array $variantesUpdate  Lista de variantes con id_variante, talla, color, stock y codigo.
+     * @param int   $sucursalId       ID de la sucursal activa.
+     * @return void
+     * @throws PDOException Si ocurre un error SQL durante la actualización.
+     */
+    private function actualizarVariantesExistentes(int $productoId, array $variantesUpdate, int $sucursalId): void {
+        $stmtVar = $this->conn->prepare(
+            "UPDATE producto_variantes
+             SET talla = COALESCE(:talla, talla),
+                 color = COALESCE(:color, color),
+                 codigo_barras_variante = :cod
+             WHERE id = :vid AND producto_id = :pid"
+        );
+        $stmtCheckInv = $this->conn->prepare(
+            "SELECT id FROM inventario_sucursales WHERE variante_id = :vid AND sucursal_id = :sid"
+        );
+        $stmtInv = $this->conn->prepare(
+            "UPDATE inventario_sucursales SET stock_actual = :stock WHERE variante_id = :vid AND sucursal_id = :sid"
+        );
+        $stmtInsertInv = $this->conn->prepare(
+            "INSERT INTO inventario_sucursales (sucursal_id, variante_id, stock_actual) VALUES (:sid, :vid, :stock)"
+        );
+
+        foreach ($variantesUpdate as $v) {
+            $vid = (int) ($v['id_variante'] ?? 0);
+            if ($vid <= 0) {
+                continue;
+            }
+
+            $tallaParam = array_key_exists('talla', $v)
+                ? (trim((string) $v['talla']) !== '' ? trim((string) $v['talla']) : 'Única')
+                : null;
+            $colorParam = array_key_exists('color', $v)
+                ? (trim((string) $v['color']) !== '' ? trim((string) $v['color']) : 'Estándar')
+                : null;
+            $codVar = isset($v['codigo']) && trim((string) $v['codigo']) !== ''
+                ? trim((string) $v['codigo'])
+                : null;
+            $stockVal = isset($v['stock']) && $v['stock'] !== '' ? max(0, (int) $v['stock']) : 0;
+
+            $stmtVar->execute([
+                ':talla' => $tallaParam,
+                ':color' => $colorParam,
+                ':cod' => $codVar,
+                ':vid' => $vid,
+                ':pid' => $productoId
+            ]);
+
+            $stmtCheckInv->execute([':vid' => $vid, ':sid' => $sucursalId]);
+            if ($stmtCheckInv->fetch()) {
+                $stmtInv->execute([':stock' => $stockVal, ':vid' => $vid, ':sid' => $sucursalId]);
+            } else {
+                $stmtInsertInv->execute([':sid' => $sucursalId, ':vid' => $vid, ':stock' => $stockVal]);
+            }
+        }
+    }
+
+    /**
+     * Elimina variantes que pertenezcan al producto solo si no tienen movimientos en ventas, compras ni kardex.
+     *
+     * @param int   $productoId   ID del producto padre.
+     * @param array $varianteIds  IDs de variantes candidatas a eliminar.
+     * @return void
+     * @throws PDOException Si falla la eliminación SQL.
+     */
+    private function eliminarVariantesSeguras(int $productoId, array $varianteIds): void {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $varianteIds), static fn($id) => $id > 0)));
+        if (empty($ids)) {
+            return;
+        }
+
+        $stmtCheckOwner = $this->conn->prepare(
+            "SELECT id FROM producto_variantes WHERE id = :vid AND producto_id = :pid"
+        );
+        $stmtDelInv = $this->conn->prepare("DELETE FROM inventario_sucursales WHERE variante_id = :vid");
+        $stmtDelVar = $this->conn->prepare("DELETE FROM producto_variantes WHERE id = :vid AND producto_id = :pid");
+
+        foreach ($ids as $vid) {
+            $stmtCheckOwner->execute([':vid' => $vid, ':pid' => $productoId]);
+            if (!$stmtCheckOwner->fetchColumn()) {
+                continue;
+            }
+
+            if ($this->tieneMovimientosVariante($vid)) {
+                $this->variantesBloqueadas[] = $vid;
+                continue;
+            }
+
+            $stmtDelInv->execute([':vid' => $vid]);
+            $stmtDelVar->execute([':vid' => $vid, ':pid' => $productoId]);
+        }
+    }
+
+    /**
+     * Verifica si una variante posee historial en ventas, compras o kardex.
+     *
+     * @param int $varianteId ID de la variante a verificar.
+     * @return bool True si existe al menos un movimiento histórico.
+     */
+    private function tieneMovimientosVariante(int $varianteId): bool {
+        $tablas = ['venta_detalles', 'compra_detalles', 'kardex'];
+        foreach ($tablas as $tabla) {
+            $stmt = $this->conn->prepare("SELECT 1 FROM {$tabla} WHERE variante_id = :vid LIMIT 1");
+            $stmt->execute([':vid' => $varianteId]);
+            if ($stmt->fetchColumn() !== false) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // 6. CAMBIAR ESTADO

@@ -42,7 +42,9 @@
         </div>
 
         <?php if (isset($_GET['msg']) && $_GET['msg'] === 'updated'): ?>
-            <div class="alert alert-success alert-dismissible fade show"><i class="bi bi-check-circle me-1"></i> Producto e imágenes actualizados correctamente.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+            <div class="alert alert-success alert-dismissible fade show"><i class="bi bi-check-circle me-1"></i> Producto, variantes e imágenes actualizados correctamente.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        <?php elseif (isset($_GET['msg']) && $_GET['msg'] === 'variant_in_use'): ?>
+            <div class="alert alert-warning alert-dismissible fade show"><i class="bi bi-exclamation-circle me-1"></i> Producto actualizado, pero algunas variantes no se eliminaron porque ya tienen movimientos en ventas, compras o kardex.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
         <?php elseif (isset($_GET['msg']) && $_GET['msg'] === 'error_update'): ?>
             <div class="alert alert-danger alert-dismissible fade show"><i class="bi bi-exclamation-triangle me-1"></i> No se pudieron guardar los cambios. Verifica los datos e intenta nuevamente.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
         <?php endif; ?>
@@ -156,31 +158,43 @@
                     </div>
 
                     <hr class="my-4">
-                    <div class="d-flex align-items-center mb-3">
-                        <h6 class="text-uppercase text-muted fw-bold m-0 me-2" style="font-size: 0.8rem; letter-spacing: 1px;">Inventario de Variantes / Presentaciones</h6>
-                        <span class="badge bg-info text-dark">Edición Rápida</span>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div class="d-flex align-items-center">
+                            <h6 class="text-uppercase text-muted fw-bold m-0 me-2" style="font-size: 0.8rem; letter-spacing: 1px;">Inventario de Variantes / Presentaciones</h6>
+                            <span class="badge bg-info text-dark">Edición / Gestión</span>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="agregarVarianteEditar()">
+                            <i class="bi bi-plus-circle me-1"></i> Agregar Variante / Presentación
+                        </button>
                     </div>
 
+                    <div id="variantesEliminarContainer"></div>
+
                     <div class="table-responsive rounded border mb-4">
-                        <table class="table table-striped mb-0 align-middle">
+                        <table class="table table-striped mb-0 align-middle" id="tablaVariantesEditar">
                             <thead class="table-light">
                                 <tr>
-                                    <th style="width: 35%;">Tono / Variante</th>
-                                    <th style="width: 25%;">Stock Actual</th>
-                                    <th style="width: 40%;">Código de Barras</th>
+                                    <th style="width: 24%;">Talla / Tono</th>
+                                    <th style="width: 24%;">Color / Detalle</th>
+                                    <th style="width: 16%;">Stock Actual</th>
+                                    <th style="width: 26%;">Código de Barras</th>
+                                    <th style="width: 10%;" class="text-center">Acción</th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody id="tbodyVariantesEditar">
                                 <?php if(empty($variantes)): ?>
-                                    <tr><td colspan="3" class="text-center text-muted py-3">Este producto no tiene variantes registradas.</td></tr>
+                                    <tr id="filaSinVariantes"><td colspan="5" class="text-center text-muted py-3">Este producto no tiene variantes registradas. Usa el botón "Agregar Variante / Presentación".</td></tr>
                                 <?php else: ?>
                                     <?php foreach($variantes as $v): ?>
-                                        <tr>
+                                        <tr data-var-id="<?= (int) $v['id'] ?>">
                                             <td>
-                                                <input type="hidden" name="var_id[]" value="<?= $v['id'] ?>">
-                                                
-                                                <span class="fw-bold badge bg-light text-dark border me-1"><?= htmlspecialchars($v['talla'] ?? '') ?></span>
-                                                <span class="text-muted"><?= htmlspecialchars($v['color'] ?? '') ?></span>
+                                                <input type="hidden" name="var_id[]" value="<?= (int) $v['id'] ?>">
+                                                <input type="text" name="var_talla[]" class="form-control form-control-sm fw-semibold"
+                                                       value="<?= htmlspecialchars($v['talla'] ?? '') ?>" placeholder="Ej. S, 30ml, Único" required>
+                                            </td>
+                                            <td>
+                                                <input type="text" name="var_color[]" class="form-control form-control-sm"
+                                                       value="<?= htmlspecialchars($v['color'] ?? '') ?>" placeholder="Ej. Rosa, Estándar" required>
                                             </td>
                                             <td>
                                                 <input type="number" name="var_stock[]" class="form-control form-control-sm fw-bold text-center" 
@@ -190,13 +204,19 @@
                                                 <input type="text" name="var_codigo[]" class="form-control form-control-sm font-monospace" 
                                                        value="<?= htmlspecialchars($v['codigo_barras_variante'] ?? '') ?>" placeholder="Generar auto...">
                                             </td>
+                                            <td class="text-center">
+                                                <button type="button" class="btn btn-sm btn-outline-danger" title="Marcar variante para eliminar"
+                                                        onclick="alternarEliminarVariante(this, <?= (int) $v['id'] ?>)">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </td>
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
                             </tbody>
                         </table>
                         <div class="p-2 bg-white border-top text-muted small">
-                            <i class="bi bi-info-circle me-1"></i> Puedes modificar el stock y códigos directamente aquí.
+                            <i class="bi bi-info-circle me-1"></i> Puedes editar variantes existentes, añadir nuevas o marcar para eliminar las que no tengan ventas ni compras registradas.
                         </div>
                     </div>
 
@@ -259,6 +279,122 @@
                 target.innerText = '';
             }
         }
+    }
+
+    /**
+     * Cuenta cuántas filas de variantes (existentes no marcadas o nuevas) siguen activas en el formulario.
+     *
+     * @returns {number} Cantidad de variantes activas.
+     */
+    function contarVariantesActivas() {
+        const filas = document.querySelectorAll('#tbodyVariantesEditar tr');
+        let activas = 0;
+        filas.forEach((tr) => {
+            if (tr.id === 'filaSinVariantes') {
+                return;
+            }
+            if (tr.dataset.pendingDelete !== '1') {
+                activas += 1;
+            }
+        });
+        return activas;
+    }
+
+    /**
+     * Añade una nueva fila de variante editable dentro del formulario de edición del producto.
+     *
+     * @returns {void}
+     */
+    function agregarVarianteEditar() {
+        const tbody = document.getElementById('tbodyVariantesEditar');
+        const filaVacia = document.getElementById('filaSinVariantes');
+        if (filaVacia) {
+            filaVacia.classList.add('d-none');
+        }
+
+        const tr = document.createElement('tr');
+        tr.className = 'table-success nueva-variante-row';
+        tr.innerHTML = `
+            <td>
+                <input type="text" name="new_talla[]" class="form-control form-control-sm fw-semibold" placeholder="Ej. S, 30ml, Tono 02" required>
+            </td>
+            <td>
+                <input type="text" name="new_color[]" class="form-control form-control-sm" placeholder="Ej. Dorado, Mate">
+            </td>
+            <td>
+                <input type="number" name="new_stock[]" class="form-control form-control-sm fw-bold text-center" value="0" min="0" required>
+            </td>
+            <td>
+                <input type="text" name="new_codigo_var[]" class="form-control form-control-sm font-monospace" placeholder="Opcional (Auto)">
+            </td>
+            <td class="text-center">
+                <button type="button" class="btn btn-sm btn-outline-danger" title="Quitar nueva variante" onclick="alternarEliminarVariante(this, 0)">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    }
+
+    /**
+     * Elimina una variante nueva sin guardar o alterna el marcado de eliminación de una variante existente.
+     *
+     * @param {HTMLButtonElement} btn Botón pulsado en la fila.
+     * @param {number} idVariante ID de la variante existente (0 si es una fila recién agregada).
+     * @returns {void}
+     */
+    function alternarEliminarVariante(btn, idVariante) {
+        const row = btn.closest('tr');
+        if (!row) {
+            return;
+        }
+
+        const yaMarcada = row.dataset.pendingDelete === '1';
+        if (!yaMarcada && contarVariantesActivas() <= 1) {
+            alert('El producto debe conservar al menos una variante activa.');
+            return;
+        }
+
+        if (!idVariante) {
+            row.remove();
+            const filaVacia = document.getElementById('filaSinVariantes');
+            if (filaVacia && contarVariantesActivas() === 0) {
+                filaVacia.classList.remove('d-none');
+            }
+            return;
+        }
+
+        const container = document.getElementById('variantesEliminarContainer');
+        const inputs = row.querySelectorAll('input[type="text"], input[type="number"]');
+
+        if (yaMarcada) {
+            row.dataset.pendingDelete = '0';
+            row.classList.remove('table-danger', 'opacity-75');
+            inputs.forEach((inp) => { inp.disabled = false; });
+            btn.className = 'btn btn-sm btn-outline-danger';
+            btn.title = 'Marcar variante para eliminar';
+            btn.innerHTML = '<i class="bi bi-trash"></i>';
+
+            const hidden = container.querySelector(`input[data-delete-var="${idVariante}"]`);
+            if (hidden) {
+                hidden.remove();
+            }
+            return;
+        }
+
+        row.dataset.pendingDelete = '1';
+        row.classList.add('table-danger', 'opacity-75');
+        inputs.forEach((inp) => { inp.disabled = true; });
+        btn.className = 'btn btn-sm btn-outline-secondary';
+        btn.title = 'Deshacer eliminación';
+        btn.innerHTML = '<i class="bi bi-arrow-counterclockwise"></i>';
+
+        const hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = 'delete_var_id[]';
+        hidden.value = String(idVariante);
+        hidden.setAttribute('data-delete-var', String(idVariante));
+        container.appendChild(hidden);
     }
 </script>
 </body>

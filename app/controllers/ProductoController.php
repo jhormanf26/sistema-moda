@@ -144,13 +144,54 @@ class ProductoController {
                 'descripcion' => $_POST['descripcion'] ?? ''
             ];
 
+            $eliminar_variantes = [];
+            if (isset($_POST['delete_var_id']) && is_array($_POST['delete_var_id'])) {
+                $eliminar_variantes = array_values(array_unique(array_filter(
+                    array_map('intval', $_POST['delete_var_id']),
+                    static fn($vid) => $vid > 0
+                )));
+            }
+
             $variantes_update = [];
             if (isset($_POST['var_id']) && is_array($_POST['var_id'])) {
                 for ($i = 0; $i < count($_POST['var_id']); $i++) {
-                    $variantes_update[] = [
-                        'id_variante' => $_POST['var_id'][$i],
+                    $vid = (int) $_POST['var_id'][$i];
+                    if ($vid <= 0 || in_array($vid, $eliminar_variantes, true)) {
+                        continue;
+                    }
+                    $item = [
+                        'id_variante' => $vid,
                         'stock' => $_POST['var_stock'][$i] ?? 0,
                         'codigo' => $_POST['var_codigo'][$i] ?? ($_POST['codigo_var'][$i] ?? '')
+                    ];
+                    if (isset($_POST['var_talla'][$i])) {
+                        $item['talla'] = $_POST['var_talla'][$i];
+                    }
+                    if (isset($_POST['var_color'][$i])) {
+                        $item['color'] = $_POST['var_color'][$i];
+                    }
+                    $variantes_update[] = $item;
+                }
+            }
+
+            $nuevas_variantes = [];
+            if (isset($_POST['new_talla']) && is_array($_POST['new_talla'])) {
+                $totalNuevas = count($_POST['new_talla']);
+                for ($i = 0; $i < $totalNuevas; $i++) {
+                    $talla = trim((string) ($_POST['new_talla'][$i] ?? ''));
+                    $color = trim((string) ($_POST['new_color'][$i] ?? ''));
+                    $stock = $_POST['new_stock'][$i] ?? '';
+                    $codigo = trim((string) ($_POST['new_codigo_var'][$i] ?? ''));
+
+                    if ($talla === '' && $color === '' && $codigo === '' && ($stock === '' || (int) $stock <= 0)) {
+                        continue;
+                    }
+
+                    $nuevas_variantes[] = [
+                        'talla' => $talla !== '' ? $talla : 'Única',
+                        'color' => $color !== '' ? $color : 'Estándar',
+                        'stock' => $stock !== '' ? (int) $stock : 0,
+                        'codigo' => $codigo
                     ];
                 }
             }
@@ -158,7 +199,7 @@ class ProductoController {
             $productoModel = new Producto();
             $sucursal_id = $_SESSION['sucursal_id'] ?? 1;
 
-            if ($productoModel->actualizar($id, $datos, $variantes_update, $sucursal_id)) {
+            if ($productoModel->actualizar($id, $datos, $variantes_update, $sucursal_id, $nuevas_variantes, $eliminar_variantes)) {
                 // Procesar nuevas imágenes agregadas al actualizar
                 if (isset($_FILES['imagenes'])) {
                     $imgsActuales = $productoModel->obtenerImagenes($id);
@@ -169,7 +210,8 @@ class ProductoController {
                     $this->procesarSubidaImagenes($id, $_FILES['imagenes'], $productoModel, $tienePrincipal);
                 }
 
-                header('Location: ' . BASE_URL . '/producto/editar/' . $id . '?msg=updated');
+                $statusMsg = !empty($productoModel->getVariantesBloqueadas()) ? 'variant_in_use' : 'updated';
+                header('Location: ' . BASE_URL . '/producto/editar/' . $id . '?msg=' . $statusMsg);
             } else {
                 header('Location: ' . BASE_URL . '/producto/editar/' . $id . '?msg=error_update');
             }
