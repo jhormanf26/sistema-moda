@@ -285,30 +285,34 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
             </div>
             <div id="body-sec-hero" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             <!-- Banner Principal -->
-            <div class="lg:col-span-8 bg-gradient-to-br from-slate-950 via-rose-950/40 to-slate-900 text-white rounded-3xl p-6 sm:p-10 flex flex-col justify-between shadow-xl relative overflow-hidden group border border-rose-900/30">
-                <!-- SVG Grid Backdrop -->
-                <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#f43f5e_1px,transparent_1px)] [background-size:20px_20px]"></div>
-                <div class="absolute -right-16 -bottom-16 w-80 h-80 bg-rose-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="lg:col-span-8 bg-slate-950 text-white rounded-3xl p-6 sm:p-10 flex flex-col justify-between shadow-xl relative overflow-hidden group border border-[#c267de]/30">
+                <!-- Imagen de Fondo del Banner -->
+                <img src="<?= BASE_URL ?>/img/hero-beauty-bg.jpg"
+                     alt="Colección Beauty y Accesorios"
+                     class="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 pointer-events-none">
+                <!-- Capa degradada para legibilidad del contenido sobre la imagen -->
+                <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-purple-950/75 to-purple-950/45 pointer-events-none"></div>
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/40 pointer-events-none"></div>
                 
                 <div class="relative z-10 space-y-4 max-w-xl">
-                    <span class="inline-flex items-center gap-1.5 bg-rose-500/20 border border-rose-400/40 text-rose-300 text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">
+                    <span class="inline-flex items-center gap-1.5 bg-[#c267de]/25 border border-[#c267de]/50 text-purple-200 text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wider backdrop-blur-sm">
                         <span class="material-symbols-outlined text-[16px]">auto_awesome</span>
                         Beauty & Accesorios de Tendencia
                     </span>
-                    <h1 class="font-headline font-extrabold text-3xl sm:text-5xl leading-tight tracking-tight text-white">
-                        Resalta tu <span class="text-rose-400 underline decoration-amber-300 decoration-4 underline-offset-4">belleza & estilo</span> único cada día
+                    <h1 class="font-headline font-extrabold text-3xl sm:text-5xl leading-tight tracking-tight text-white drop-shadow-sm">
+                        Resalta tu <span class="text-[#e8a4ff] underline decoration-amber-300 decoration-4 underline-offset-4">belleza & estilo</span> único cada día
                     </h1>
-                    <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+                    <p class="text-slate-100/95 text-sm sm:text-base leading-relaxed drop-shadow-sm">
                         Cuidado personal, cosmética, skincare y accesorios de moda seleccionados para hacer lucir tu mejor versión. Envíos exprés directos a tu puerta o retiro en tienda.
                     </p>
                 </div>
 
                 <div class="relative z-10 pt-8 flex flex-wrap items-center gap-4">
-                    <a href="#catalogo" class="bg-rose-600 hover:bg-rose-700 text-white font-headline font-bold text-sm px-6 py-3.5 rounded-xl shadow-lg hover:shadow-rose-600/30 transition-all flex items-center gap-2">
-                        <span class="material-symbols-outlined text-[20px]">sparkles</span>
+                    <a href="#catalogo" class="bg-[#c267de] hover:bg-[#ad4bc9] text-white font-headline font-bold text-sm px-6 py-3.5 rounded-xl shadow-lg hover:shadow-[#c267de]/30 transition-all flex items-center gap-2">
+                        <span class="material-symbols-outlined text-[20px]">shopping_bag</span>
                         <span>Explorar Colección Beauty</span>
                     </a>
-                    <a href="https://api.whatsapp.com/send?phone=<?= preg_replace('/[^0-9]/', '', $empresa['telefono'] ?? '525512345678') ?>&text=Hola,%20quisiera%20consultar%20por%20sus%20productos%20de%20Beauty%20%26%20Accessories" target="_blank" class="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-headline font-semibold text-sm px-6 py-3.5 rounded-xl backdrop-blur transition-all flex items-center gap-2">
+                    <a href="https://api.whatsapp.com/send?phone=<?= preg_replace('/[^0-9]/', '', $empresa['telefono'] ?? '525512345678') ?>&text=Hola,%20quisiera%20consultar%20por%20sus%20productos%20de%20Beauty%20%26%20Accessories" target="_blank" class="bg-slate-950/55 hover:bg-slate-900/75 border border-white/25 text-white font-headline font-semibold text-sm px-6 py-3.5 rounded-xl backdrop-blur-md transition-all flex items-center gap-2">
                         <span class="material-symbols-outlined text-[20px] text-emerald-400">chat</span>
                         <span>Pedir por WhatsApp</span>
                     </a>
@@ -732,9 +736,8 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
             <div class="space-y-3">
                 <h4 class="font-headline font-bold text-sm text-amber-400">Métodos de Pago</h4>
                 <div class="flex flex-wrap gap-2 text-xs text-slate-400">
-                    <span class="bg-slate-800 px-3 py-1 rounded border border-slate-700">💵 Efectivo en tienda</span>
-                    <span class="bg-slate-800 px-3 py-1 rounded border border-slate-700">📱 Yape / Plin</span>
-                    <span class="bg-slate-800 px-3 py-1 rounded border border-slate-700">💳 Tarjeta Débito/Crédito</span>
+                    <span class="bg-slate-800 px-3 py-1 rounded border border-slate-700">🚚 Pago contraentrega</span>
+                    <span class="bg-slate-800 px-3 py-1 rounded border border-slate-700">🏦 Consignación</span>
                 </div>
             </div>
         </div>
