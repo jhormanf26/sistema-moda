@@ -45,5 +45,23 @@ foreach ($requiredLilacPurple as $required) {
     }
 }
 
+// 3. Validar que la tarjeta lateral 'Maquillaje & Cuidado Facial' armonice con la paleta #c267de/morado
+$legacyPromoPatterns = [
+    'bg-rose-50/80',
+    'border-rose-200/80',
+    'bg-rose-900',
+];
+foreach ($legacyPromoPatterns as $legacyPromo) {
+    if (strpos($content, $legacyPromo) !== false) {
+        echo "FAIL: La tarjeta promocional conserva el estilo rosado/rojo legado '$legacyPromo'.\n";
+        exit(1);
+    }
+}
+
+if (strpos($content, 'bg-[#c267de]/10') === false || strpos($content, 'border-[#c267de]/30') === false) {
+    echo "FAIL: La tarjeta 'Maquillaje & Cuidado Facial' debe usar tonos #c267de acordes al tema.\n";
+    exit(1);
+}
+
 echo "SUCCESS: Todos los elementos fueron actualizados exitosamente al color lila/morado #c267de.\n";
 exit(0);

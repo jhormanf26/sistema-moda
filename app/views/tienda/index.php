@@ -322,10 +322,10 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
             <!-- Promos Laterales Beauty -->
             <div class="lg:col-span-4 flex flex-col gap-6">
                 <!-- Card Promo 1: Maquillaje & Skincare -->
-                <div class="bg-rose-50/80 border border-rose-200/80 rounded-2xl p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+                <div class="bg-[#c267de]/10 border border-[#c267de]/30 rounded-2xl p-5 flex flex-col justify-between shadow-sm hover:shadow-md hover:border-[#c267de]/60 transition-all relative overflow-hidden group">
                     <div class="space-y-2 relative z-10">
-                        <span class="bg-rose-900 text-white font-bold text-[10px] uppercase px-2.5 py-0.5 rounded">Tendencia Beauty</span>
-                        <h3 class="font-headline font-bold text-slate-900 text-lg group-hover:text-rose-600 transition-colors">
+                        <span class="bg-[#9e3dc0] text-white font-bold text-[10px] uppercase px-2.5 py-0.5 rounded">Tendencia Beauty</span>
+                        <h3 class="font-headline font-bold text-slate-900 text-lg group-hover:text-[#9e3dc0] transition-colors">
                             Maquillaje & Cuidado Facial
                         </h3>
                         <p class="text-slate-600 text-xs">
@@ -333,10 +333,10 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
                         </p>
                     </div>
                     <div class="pt-4 flex items-center justify-between relative z-10">
-                        <a href="#catalogo" class="font-bold text-xs text-rose-600 hover:underline flex items-center gap-1">
+                        <a href="#catalogo" class="font-bold text-xs text-[#9e3dc0] hover:underline flex items-center gap-1">
                             Ver Maquillaje <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
                         </a>
-                        <span class="w-9 h-9 rounded-full bg-white shadow-sm flex items-center justify-center text-rose-600">
+                        <span class="w-9 h-9 rounded-full bg-white shadow-sm flex items-center justify-center text-[#c267de]">
                             <span class="material-symbols-outlined text-[20px]">auto_awesome</span>
                         </span>
                     </div>
