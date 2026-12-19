@@ -127,5 +127,12 @@ foreach (['rel="canonical"', 'property="og:title"', 'application/ld+json', 'name
     }
 }
 
+// 5. Verificar archivo de verificación de Google Search Console
+$gscFile = $root . '/public/google89f5aa3cdb1f6726.html';
+if (!is_file($gscFile) || trim((string) file_get_contents($gscFile)) !== 'google-site-verification: google89f5aa3cdb1f6726.html') {
+    echo "FAIL: El archivo de verificación Google Search Console en public/ no es válido.\n";
+    exit(1);
+}
+
 echo "SUCCESS: Configuración SEO técnica, metadatos, sitemap y Schema.org validados correctamente.\n";
 exit(0);
