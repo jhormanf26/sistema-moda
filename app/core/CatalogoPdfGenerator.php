@@ -18,19 +18,24 @@ class CatalogoPdfDocument extends FPDF
     /** @var string|null Ruta local temporal/normalizada del logo para FPDF */
     private ?string $logoPath;
 
+    /** @var string|null Nombre de categoría filtrada o null si incluye todo */
+    private ?string $categoriaNombre;
+
     /**
      * Inicializa el documento PDF del catálogo.
      *
-     * @param array       $empresa        Datos de la empresa (nombre, telefono, direccion, moneda).
-     * @param int         $totalProductos Cantidad total de productos activos.
-     * @param string|null $logoPath       Ruta física a un logo compatible con FPDF (JPG/PNG/GIF).
+     * @param array       $empresa         Datos de la empresa (nombre, telefono, direccion, moneda).
+     * @param int         $totalProductos  Cantidad total de productos activos.
+     * @param string|null $logoPath        Ruta física a un logo compatible con FPDF (JPG/PNG/GIF).
+     * @param string|null $categoriaNombre Nombre de la categoría filtrada (opcional).
      */
-    public function __construct(array $empresa, int $totalProductos, ?string $logoPath = null)
+    public function __construct(array $empresa, int $totalProductos, ?string $logoPath = null, ?string $categoriaNombre = null)
     {
         parent::__construct('P', 'mm', 'A4');
         $this->empresa = $empresa;
         $this->totalProductos = $totalProductos;
         $this->logoPath = $logoPath;
+        $this->categoriaNombre = ($categoriaNombre !== null && trim($categoriaNombre) !== '') ? trim($categoriaNombre) : null;
         $this->AliasNbPages();
     }
 
@@ -88,10 +93,13 @@ class CatalogoPdfDocument extends FPDF
             $this->SetTextColor(255, 255, 255);
             $this->Cell(105, 7, self::encodeText($nombre), 0, 1, 'L');
 
+            $subtitulo = $this->categoriaNombre !== null
+                ? 'CATÁLOGO — ' . mb_strtoupper($this->categoriaNombre, 'UTF-8')
+                : 'CATÁLOGO DE PRODUCTOS ACTIVOS';
             $this->SetX($textX);
             $this->SetFont('Helvetica', 'B', 9);
             $this->SetTextColor(216, 146, 238);
-            $this->Cell(105, 5, self::encodeText('CATÁLOGO DE PRODUCTOS ACTIVOS'), 0, 1, 'L');
+            $this->Cell(105, 5, self::encodeText($subtitulo), 0, 1, 'L');
 
             $this->SetX($textX);
             $this->SetFont('Helvetica', '', 7.5);
@@ -117,10 +125,13 @@ class CatalogoPdfDocument extends FPDF
             $this->SetFillColor(194, 103, 222);
             $this->Rect(0, 14, 210, 1.2, 'F');
 
+            $tituloCompacto = $this->categoriaNombre !== null
+                ? $nombre . ' — ' . $this->categoriaNombre
+                : $nombre . ' — Catálogo';
             $this->SetXY(12, 3.5);
             $this->SetFont('Helvetica', 'B', 10);
             $this->SetTextColor(255, 255, 255);
-            $this->Cell(110, 7, self::encodeText($nombre . ' — Catálogo'), 0, 0, 'L');
+            $this->Cell(110, 7, self::encodeText($tituloCompacto), 0, 0, 'L');
 
             $this->SetFont('Helvetica', '', 8);
             $this->SetTextColor(216, 146, 238);
@@ -167,11 +178,12 @@ class CatalogoPdfGenerator
     /**
      * Genera el catálogo PDF con los productos activos proporcionados.
      *
-     * @param array       $productos  Lista de productos activos con imagen, descripción y precio_venta.
-     * @param array       $empresa    Información corporativa de la tienda.
-     * @param string      $publicDir  Ruta absoluta al directorio public/ para resolver imágenes.
-     * @param string      $outputMode Modo FPDF ('D' descarga, 'I' inline, 'S' cadena binaria, 'F' archivo).
-     * @param string|null $fileName   Nombre del archivo de salida (o ruta física si $outputMode === 'F').
+     * @param array       $productos       Lista de productos activos con imagen, descripción y precio_venta.
+     * @param array       $empresa         Información corporativa de la tienda.
+     * @param string      $publicDir       Ruta absoluta al directorio public/ para resolver imágenes.
+     * @param string      $outputMode      Modo FPDF ('D' descarga, 'I' inline, 'S' cadena binaria, 'F' archivo).
+     * @param string|null $fileName        Nombre del archivo de salida (o ruta física si $outputMode === 'F').
+     * @param string|null $categoriaNombre Nombre de la categoría filtrada cuando aplica.
      * @return string Contenido binario cuando $outputMode === 'S', o cadena vacía en otros modos.
      */
     public function generar(
@@ -179,17 +191,23 @@ class CatalogoPdfGenerator
         array $empresa,
         string $publicDir,
         string $outputMode = 'I',
-        ?string $fileName = null
+        ?string $fileName = null,
+        ?string $categoriaNombre = null
     ): string {
         $this->tempFiles = [];
-        $nombreArchivo = $fileName ?? ('Catalogo_Productos_' . date('Y-m-d') . '.pdf');
+        $slugCat = '';
+        if ($categoriaNombre !== null && trim($categoriaNombre) !== '') {
+            $slugLimpio = preg_replace('/[^a-zA-Z0-9_-]+/', '_', trim($categoriaNombre));
+            $slugCat = trim((string) $slugLimpio, '_') . '_';
+        }
+        $nombreArchivo = $fileName ?? ('Catalogo_' . ($slugCat !== '' ? $slugCat : 'Productos_') . date('Y-m-d') . '.pdf');
 
         try {
             $logoPath = !empty($empresa['logo'])
                 ? $this->prepararImagenPdf($publicDir . '/' . ltrim($empresa['logo'], '/'), $publicDir, ltrim($empresa['logo'], '/'))
                 : null;
 
-            $pdf = new CatalogoPdfDocument($empresa, count($productos), $logoPath);
+            $pdf = new CatalogoPdfDocument($empresa, count($productos), $logoPath, $categoriaNombre);
             $pdf->SetMargins(12, 10, 12);
             $pdf->SetAutoPageBreak(false);
             $pdf->AddPage();
@@ -788,17 +806,19 @@ class CatalogoPdfGenerator
     /**
      * Limpia el buffer HTTP y envía la vista previa inline o descarga del catálogo PDF.
      *
-     * @param array       $productos      Lista de productos activos.
-     * @param array       $empresa        Datos de la empresa.
-     * @param bool        $forzarDescarga True para forzar descarga ('D'), false para abrir vista previa ('I').
-     * @param string|null $publicDir      Ruta física al directorio public/.
+     * @param array       $productos       Lista de productos activos.
+     * @param array       $empresa         Datos de la empresa.
+     * @param bool        $forzarDescarga  True para forzar descarga ('D'), false para abrir vista previa ('I').
+     * @param string|null $publicDir       Ruta física al directorio public/.
+     * @param string|null $categoriaNombre Nombre de categoría filtrada o null si es completo.
      * @return void
      */
     public static function descargarCatalogo(
         array $productos,
         array $empresa,
         bool $forzarDescarga = false,
-        ?string $publicDir = null
+        ?string $publicDir = null,
+        ?string $categoriaNombre = null
     ): void {
         if (ob_get_length()) {
             ob_end_clean();
@@ -806,7 +826,7 @@ class CatalogoPdfGenerator
         $resolvedPublic = $publicDir ?? (realpath(__DIR__ . '/../../public') ?: '../public');
         $mode = $forzarDescarga ? 'D' : 'I';
         $generator = new self();
-        $generator->generar($productos, $empresa, $resolvedPublic, $mode);
+        $generator->generar($productos, $empresa, $resolvedPublic, $mode, null, $categoriaNombre);
     }
 
     /**

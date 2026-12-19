@@ -243,13 +243,28 @@
     }
 
     /**
+     * Actualiza la vista previa y enlaces del Catálogo PDF según la categoría seleccionada.
+     */
+    function actualizarModalCatalogoPdf() {
+        const select = document.getElementById('selectCategoriaCatalogoPdf');
+        const iframe = document.getElementById('iframeCatalogoPdf');
+        const tabLink = document.getElementById('btnAbrirTabCatalogoPdf');
+        const dlLink = document.getElementById('btnDescargarCatalogoPdf');
+        const cat = select ? select.value.trim() : '';
+
+        const catQuery = cat ? `cat=${encodeURIComponent(cat)}&` : '';
+        if (iframe) iframe.src = `${BASE_URL}/producto/exportarCatalogoPdf?${catQuery}v=${Date.now()}`;
+        if (tabLink) tabLink.href = cat ? `${BASE_URL}/producto/exportarCatalogoPdf?cat=${encodeURIComponent(cat)}` : `${BASE_URL}/producto/exportarCatalogoPdf`;
+        if (dlLink) dlLink.href = cat ? `${BASE_URL}/producto/exportarCatalogoPdf?descargar=1&cat=${encodeURIComponent(cat)}` : `${BASE_URL}/producto/exportarCatalogoPdf?descargar=1`;
+    }
+
+    /**
      * Abre el modal de vista previa del Catálogo PDF antes de descargarlo.
      */
     function abrirModalCatalogoPdf() {
         const modalEl = document.getElementById('modalCatalogoPdf');
-        const iframe = document.getElementById('iframeCatalogoPdf');
-        if (!modalEl || !iframe) return;
-        iframe.src = `${BASE_URL}/producto/exportarCatalogoPdf?v=${Date.now()}`;
+        if (!modalEl) return;
+        actualizarModalCatalogoPdf();
         const modal = new bootstrap.Modal(modalEl);
         modal.show();
     }
@@ -268,11 +283,17 @@
                 <h5 class="modal-title fs-6 fw-bold mb-0">
                     <i class="bi bi-file-earmark-pdf text-danger me-2"></i>Vista Previa — Catálogo PDF (Productos Activos)
                 </h5>
-                <div class="d-flex align-items-center gap-2 ms-auto">
-                    <a href="<?= BASE_URL ?>/producto/exportarCatalogoPdf" target="_blank" class="btn btn-sm btn-outline-light">
+                <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                    <select id="selectCategoriaCatalogoPdf" onchange="actualizarModalCatalogoPdf()" class="form-select form-select-sm bg-secondary text-white border-0" style="width: auto; min-width: 210px;" aria-label="Filtrar catálogo PDF por categoría">
+                        <option value="">Todas las categorías (Todo)</option>
+                        <?php foreach ($categorias ?? [] as $cat): ?>
+                            <option value="<?= (int) $cat['id'] ?>"><?= htmlspecialchars($cat['nombre']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <a id="btnAbrirTabCatalogoPdf" href="<?= BASE_URL ?>/producto/exportarCatalogoPdf" target="_blank" class="btn btn-sm btn-outline-light">
                         <i class="bi bi-box-arrow-up-right me-1"></i>Abrir en pestaña
                     </a>
-                    <a href="<?= BASE_URL ?>/producto/exportarCatalogoPdf?descargar=1" class="btn btn-sm btn-primary fw-bold">
+                    <a id="btnDescargarCatalogoPdf" href="<?= BASE_URL ?>/producto/exportarCatalogoPdf?descargar=1" class="btn btn-sm btn-primary fw-bold">
                         <i class="bi bi-download me-1"></i>Descargar PDF
                     </a>
                     <button type="button" class="btn-close btn-close-white ms-1" data-bs-dismiss="modal" aria-label="Cerrar"></button>

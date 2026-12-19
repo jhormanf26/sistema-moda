@@ -14,9 +14,12 @@ class ProductoController {
 
     // 1. LISTAR (Público)
     public function index() {
+        require_once '../app/models/Categoria.php';
         $productoModel = new Producto();
+        $categoriaModel = new Categoria();
         $sucursal_id = $_SESSION['sucursal_id'] ?? 1;
         $productos = $productoModel->listar($sucursal_id);
+        $categorias = $categoriaModel->listarActivas();
         require_once '../app/views/productos/index.php';
     }
 
@@ -291,12 +294,23 @@ class ProductoController {
      */
     public function exportarCatalogoPdf() {
         require_once '../app/models/Empresa.php';
+        require_once '../app/models/Categoria.php';
         require_once '../app/core/CatalogoPdfGenerator.php';
 
-        $productoModel = new Producto();
-        $empresaModel  = new Empresa();
+        $productoModel  = new Producto();
+        $empresaModel   = new Empresa();
+        $categoriaModel = new Categoria();
 
-        $productos = $productoModel->obtenerProductosTienda();
+        $catId = (isset($_GET['cat']) && intval($_GET['cat']) > 0) ? intval($_GET['cat']) : null;
+        $categoriaNombre = null;
+        if ($catId !== null) {
+            $catInfo = $categoriaModel->obtenerPorId($catId);
+            if ($catInfo && !empty($catInfo['nombre'])) {
+                $categoriaNombre = (string) $catInfo['nombre'];
+            }
+        }
+
+        $productos = $productoModel->obtenerProductosTienda($catId);
         $empresa   = $empresaModel->obtener() ?: [];
 
         if (isset($_GET['diagnostico']) && $_GET['diagnostico'] == '1') {
@@ -308,7 +322,7 @@ class ProductoController {
 
         $forzarDescarga = isset($_GET['descargar']) && $_GET['descargar'] == '1';
 
-        CatalogoPdfGenerator::descargarCatalogo($productos, $empresa, $forzarDescarga);
+        CatalogoPdfGenerator::descargarCatalogo($productos, $empresa, $forzarDescarga, null, $categoriaNombre);
         exit;
     }
 

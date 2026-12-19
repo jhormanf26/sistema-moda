@@ -899,12 +899,20 @@ if (!isset($seo)) {
                         <p class="text-[11px] text-slate-400">Revisa tus productos activos y descárgalo para enviar por WhatsApp</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-2">
-                    <a href="<?= BASE_URL ?>/tienda/catalogoPdf" target="_blank" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors">
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="catalogo-pdf-cat-select" onchange="actualizarCatalogoPdfModal()"
+                            aria-label="Filtrar catálogo PDF por categoría"
+                            class="bg-slate-800 text-white text-xs font-semibold border border-slate-700 rounded-xl px-3 py-1.5 focus:outline-none focus:border-[#c267de] cursor-pointer">
+                        <option value="">Todas las categorías (Todo)</option>
+                        <?php foreach ($categorias ?? [] as $cat): ?>
+                            <option value="<?= (int) $cat['id'] ?>"><?= htmlspecialchars($cat['nombre']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <a id="catalogo-pdf-tab-link" href="<?= BASE_URL ?>/tienda/catalogoPdf" target="_blank" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors">
                         <span class="material-symbols-outlined text-[16px]">open_in_new</span>
                         <span class="hidden sm:inline">Abrir en pestaña</span>
                     </a>
-                    <a href="<?= BASE_URL ?>/tienda/catalogoPdf?descargar=1" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#c267de] hover:bg-[#ab51c8] text-white text-xs font-bold shadow-sm transition-colors">
+                    <a id="catalogo-pdf-download-link" href="<?= BASE_URL ?>/tienda/catalogoPdf?descargar=1" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#c267de] hover:bg-[#ab51c8] text-white text-xs font-bold shadow-sm transition-colors">
                         <span class="material-symbols-outlined text-[16px]">download</span>
                         <span>Descargar PDF</span>
                     </a>
@@ -1467,14 +1475,36 @@ if (!isset($seo)) {
         })();
 
         /**
+         * Actualiza el iframe y los enlaces de descarga/pestaña del Catálogo PDF según la categoría elegida.
+         * @returns {void}
+         */
+        function actualizarCatalogoPdfModal() {
+            const select = document.getElementById('catalogo-pdf-cat-select');
+            const iframe = document.getElementById('catalogo-pdf-iframe');
+            const tabLink = document.getElementById('catalogo-pdf-tab-link');
+            const dlLink = document.getElementById('catalogo-pdf-download-link');
+            const cat = select ? select.value.trim() : '';
+
+            const catQuery = cat ? `cat=${encodeURIComponent(cat)}&` : '';
+            if (iframe) iframe.src = `${BASE_URL_APP}/tienda/catalogoPdf?${catQuery}v=${Date.now()}`;
+            if (tabLink) tabLink.href = cat ? `${BASE_URL_APP}/tienda/catalogoPdf?cat=${encodeURIComponent(cat)}` : `${BASE_URL_APP}/tienda/catalogoPdf`;
+            if (dlLink) dlLink.href = cat ? `${BASE_URL_APP}/tienda/catalogoPdf?descargar=1&cat=${encodeURIComponent(cat)}` : `${BASE_URL_APP}/tienda/catalogoPdf?descargar=1`;
+        }
+
+        /**
          * Abre la vista previa del Catálogo PDF dentro de un modal antes de descargar.
          * @returns {void}
          */
         function abrirCatalogoPdfModal() {
             const modal = document.getElementById('catalogo-pdf-modal');
-            const iframe = document.getElementById('catalogo-pdf-iframe');
-            if (!modal || !iframe) return;
-            iframe.src = `${BASE_URL_APP}/tienda/catalogoPdf?v=${Date.now()}`;
+            const select = document.getElementById('catalogo-pdf-cat-select');
+            if (!modal) return;
+
+            if (select) {
+                const urlCat = new URLSearchParams(window.location.search).get('cat') || '';
+                select.value = select.querySelector(`option[value="${urlCat}"]`) ? urlCat : '';
+            }
+            actualizarCatalogoPdfModal();
             modal.classList.remove('hidden');
         }
 

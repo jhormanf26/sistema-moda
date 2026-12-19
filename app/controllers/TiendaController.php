@@ -80,14 +80,24 @@ class TiendaController {
      */
     public function catalogoPdf() {
         require_once '../app/core/CatalogoPdfGenerator.php';
-        $productoModel = new Producto();
-        $empresaModel  = new Empresa();
+        $productoModel  = new Producto();
+        $empresaModel   = new Empresa();
+        $categoriaModel = new Categoria();
 
-        $productos = $productoModel->obtenerProductosTienda();
+        $catId = (isset($_GET['cat']) && intval($_GET['cat']) > 0) ? intval($_GET['cat']) : null;
+        $categoriaNombre = null;
+        if ($catId !== null) {
+            $catInfo = $categoriaModel->obtenerPorId($catId);
+            if ($catInfo && !empty($catInfo['nombre'])) {
+                $categoriaNombre = (string) $catInfo['nombre'];
+            }
+        }
+
+        $productos = $productoModel->obtenerProductosTienda($catId);
         $empresa   = $empresaModel->obtener() ?: [];
         $forzarDescarga = isset($_GET['descargar']) && $_GET['descargar'] == '1';
 
-        CatalogoPdfGenerator::descargarCatalogo($productos, $empresa, $forzarDescarga);
+        CatalogoPdfGenerator::descargarCatalogo($productos, $empresa, $forzarDescarga, null, $categoriaNombre);
         exit;
     }
 

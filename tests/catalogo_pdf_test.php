@@ -129,5 +129,27 @@ if (!isset($diag['php_version']) || !array_key_exists('logo_resuelto', $diag)) {
     exit(1);
 }
 
+// Verificar soporte de filtrado por categoría en generador, controladores y modales
+$pdfCategoria = $generator->generar([$productosActivos[0]], $empresa, $tmpPublicDir, 'S', null, 'Iluminadores');
+if (strpos($pdfCategoria, '%PDF-') !== 0) {
+    echo "FAIL: CatalogoPdfGenerator::generar() debe soportar filtro opcional de nombre de categoría.\n";
+    exit(1);
+}
+
+if (strpos($tiendaCtrl, "\$_GET['cat']") === false || strpos($productoCtrl, "\$_GET['cat']") === false) {
+    echo "FAIL: TiendaController::catalogoPdf() y ProductoController::exportarCatalogoPdf() deben leer \$_GET['cat'].\n";
+    exit(1);
+}
+
+if (strpos($tiendaView, 'catalogo-pdf-cat-select') === false || strpos($tiendaView, 'actualizarCatalogoPdfModal') === false) {
+    echo "FAIL: La vista de tienda debe incluir el selector de categoría en el modal del Catálogo PDF.\n";
+    exit(1);
+}
+
+if (strpos($prodView, 'selectCategoriaCatalogoPdf') === false || strpos($prodView, 'actualizarModalCatalogoPdf') === false) {
+    echo "FAIL: La vista de inventario debe incluir el selector de categoría en el modal del Catálogo PDF.\n";
+    exit(1);
+}
+
 echo "SUCCESS: Generador de Catálogo PDF, rutas y botones validados correctamente.\n";
 exit(0);
