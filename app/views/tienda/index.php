@@ -65,14 +65,53 @@ if (!function_exists('resolverUrlImagenTienda')) {
 }
 
 $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 2) . '/public');
+if (!isset($seo)) {
+    if (!class_exists('SeoHelper')) {
+        require_once dirname(__DIR__, 2) . '/core/SeoHelper.php';
+    }
+    $seo = SeoHelper::construirMetaTienda(
+        $empresa ?? [],
+        $categorias ?? [],
+        $productos ?? [],
+        $sucursales ?? [],
+        isset($_GET['cat']) ? intval($_GET['cat']) : null,
+        isset($_GET['q']) ? trim((string) $_GET['q']) : null,
+        defined('BASE_URL') ? BASE_URL : ''
+    );
+}
 ?>
 <!DOCTYPE html>
 <html lang="es" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars($empresa['nombre'] ?? 'Variedades - Miscelánea & Bazar') ?> | Tienda Oficial</title>
-    <meta name="description" content="Tienda en línea de <?= htmlspecialchars($empresa['nombre'] ?? 'Variedades') ?>. Papelería, oficina, ferretería, hogar, electrónica, snacks y más con entrega rápida.">
+    <title><?= htmlspecialchars($seo['title']) ?></title>
+    <meta name="description" content="<?= htmlspecialchars($seo['description']) ?>">
+    <meta name="keywords" content="<?= htmlspecialchars($seo['keywords']) ?>">
+    <meta name="robots" content="<?= htmlspecialchars($seo['robots']) ?>">
+    <link rel="canonical" href="<?= htmlspecialchars($seo['canonical']) ?>">
+
+    <?php if (!empty($empresa['logo'])): ?>
+        <link rel="icon" href="<?= BASE_URL ?>/<?= htmlspecialchars(ltrim((string) $empresa['logo'], '/')) ?>">
+    <?php endif; ?>
+
+    <!-- Open Graph / WhatsApp / Redes Sociales -->
+    <meta property="og:type" content="<?= htmlspecialchars($seo['og']['type']) ?>">
+    <meta property="og:title" content="<?= htmlspecialchars($seo['og']['title']) ?>">
+    <meta property="og:description" content="<?= htmlspecialchars($seo['og']['description']) ?>">
+    <meta property="og:url" content="<?= htmlspecialchars($seo['og']['url']) ?>">
+    <meta property="og:site_name" content="<?= htmlspecialchars($seo['og']['site_name']) ?>">
+    <meta property="og:locale" content="<?= htmlspecialchars($seo['og']['locale']) ?>">
+    <meta property="og:image" content="<?= htmlspecialchars($seo['og']['image']) ?>">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="<?= htmlspecialchars($seo['twitter']['card']) ?>">
+    <meta name="twitter:title" content="<?= htmlspecialchars($seo['twitter']['title']) ?>">
+    <meta name="twitter:description" content="<?= htmlspecialchars($seo['twitter']['description']) ?>">
+    <meta name="twitter:image" content="<?= htmlspecialchars($seo['twitter']['image']) ?>">
+
+    <!-- Datos Estructurados Schema.org (JSON-LD) -->
+    <script type="application/ld+json"><?= json_encode($seo['schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?></script>
     
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -288,7 +327,8 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
             <div class="lg:col-span-8 bg-slate-950 text-white rounded-3xl p-6 sm:p-10 flex flex-col justify-between shadow-xl relative overflow-hidden group border border-[#c267de]/30">
                 <!-- Imagen de Fondo del Banner -->
                 <img src="<?= BASE_URL ?>/img/hero-beauty-bg.jpg"
-                     alt="Colección Beauty y Accesorios"
+                     alt="Colección Beauty y Accesorios de Yeralin Shop (yeralinshop)"
+                     fetchpriority="high"
                      class="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 pointer-events-none">
                 <!-- Capa degradada para legibilidad del contenido sobre la imagen -->
                 <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-purple-950/75 to-purple-950/45 pointer-events-none"></div>
@@ -453,7 +493,7 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
                             <!-- Imagen del Combo -->
                             <div class="w-full h-48 rounded-2xl bg-gradient-to-br from-rose-50 to-slate-50 border border-slate-100 overflow-hidden relative flex items-center justify-center">
                                 <?php if (!empty($combo['imagen'])): ?>
-                                    <img src="<?= BASE_URL ?>/<?= htmlspecialchars($combo['imagen']) ?>" alt="<?= htmlspecialchars($combo['nombre']) ?>" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                    <img src="<?= BASE_URL ?>/<?= htmlspecialchars($combo['imagen']) ?>" alt="<?= htmlspecialchars($combo['nombre']) ?> - Pack Beauty" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                 <?php else: ?>
                                     <div class="text-center p-4">
                                         <span class="material-symbols-outlined text-5xl text-rose-400 mb-1">card_giftcard</span>
@@ -527,10 +567,18 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
                 <div class="flex items-center justify-between gap-2">
                     <div>
-                        <span class="text-xs font-bold text-[#c267de] uppercase tracking-wider">Productos Disponibles</span>
-                        <h2 class="font-headline font-extrabold text-2xl text-slate-900">
-                            <?= !empty($_GET['cat']) ? 'Filtrado por Categoría' : 'Catálogo General' ?>
-                        </h2>
+                        <span class="text-xs font-bold text-[#c267de] uppercase tracking-wider">
+                            <?= !empty($_GET['cat']) ? 'Filtrado por Categoría' : 'Productos Disponibles' ?>
+                        </span>
+                        <?php if (!empty($_GET['cat'])): ?>
+                            <h1 class="font-headline font-extrabold text-2xl text-slate-900">
+                                <?= htmlspecialchars($seo['categoria_actual']['nombre'] ?? 'Filtrado por Categoría') ?>
+                            </h1>
+                        <?php else: ?>
+                            <h2 class="font-headline font-extrabold text-2xl text-slate-900">
+                                Catálogo General
+                            </h2>
+                        <?php endif; ?>
                     </div>
                     <div class="sm:hidden">
                         <?= renderToggleSeccionBtn('sec-catalogo') ?>
@@ -608,7 +656,9 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
                                     <!-- Imagen del producto con fallback seguro contra fallas -->
                                     <img src="<?= $imgRuta ?>" 
                                          onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=500&q=80';"
-                                         alt="<?= htmlspecialchars($p['nombre']) ?>" 
+                                         alt="<?= htmlspecialchars($p['nombre'] . (!empty($p['categoria_nombre']) ? ' - ' . $p['categoria_nombre'] : '')) ?>"
+                                         loading="lazy"
+                                         decoding="async"
                                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                 </div>
 
@@ -700,10 +750,10 @@ $publicBaseDir = realpath(dirname(__DIR__, 2) . '/public') ?: (dirname(__DIR__, 
         <div class="max-w-[1440px] mx-auto px-4 sm:px-8 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
             <div class="space-y-3">
                 <h3 class="font-headline font-extrabold text-lg text-white uppercase tracking-tight">
-                    <?= htmlspecialchars($empresa['nombre'] ?? 'VARIEDADES') ?>
+                    <?= htmlspecialchars($empresa['nombre'] ?? 'YERALIN SHOP') ?>
                 </h3>
                 <p class="text-xs text-slate-400 leading-relaxed">
-                    <?= htmlspecialchars($empresa['mensaje'] ?? 'Tu tienda de confianza con el mejor surtido en papelería, ferretería, hogar y productos para el día a día.') ?>
+                    <?= htmlspecialchars($empresa['mensaje'] ?? 'Tu tienda en línea de confianza (yeralinshop) con lo mejor en maquillaje, skincare, cuidado facial y accesorios de tendencia.') ?>
                 </p>
             </div>
 

@@ -1,0 +1,24 @@
+User-agent: *
+Allow: /
+Allow: /tienda
+Disallow: /auth/
+Disallow: /home/
+Disallow: /ventas/
+Disallow: /caja/
+Disallow: /producto/
+Disallow: /categoria/
+Disallow: /cliente/
+Disallow: /proveedor/
+Disallow: /compra/
+Disallow: /usuario/
+Disallow: /config/
+Disallow: /reporte/
+Disallow: /sucursal/
+Disallow: /combo/
+Disallow: /etiqueta/
+Disallow: /movimiento/
+Disallow: /gasto/
+Disallow: /perfil/
+Disallow: /license/
+
+Sitemap: https://yeralinshop.desaroollo.site/sitemap.xml

@@ -6,6 +6,7 @@ require_once '../app/models/Categoria.php';
 require_once '../app/models/Combo.php';
 require_once '../app/models/Empresa.php';
 require_once '../app/models/Sucursal.php';
+require_once '../app/core/SeoHelper.php';
 
 class TiendaController {
 
@@ -39,6 +40,16 @@ class TiendaController {
             ]);
             exit;
         }
+
+        $seo = SeoHelper::construirMetaTienda(
+            $empresa ?: [],
+            $categorias,
+            $productos,
+            $sucursales,
+            $categoria_id,
+            $busqueda,
+            defined('BASE_URL') ? BASE_URL : ''
+        );
 
         require_once '../app/views/tienda/index.php';
     }
@@ -77,6 +88,23 @@ class TiendaController {
         $forzarDescarga = isset($_GET['descargar']) && $_GET['descargar'] == '1';
 
         CatalogoPdfGenerator::descargarCatalogo($productos, $empresa, $forzarDescarga);
+        exit;
+    }
+
+    /**
+     * Sirve dinámicamente el archivo sitemap.xml con portada y categorías activas de la tienda.
+     *
+     * @return void
+     */
+    public function sitemap(): void {
+        $categoriaModel = new Categoria();
+        $categorias = $categoriaModel->listarActivas();
+        $baseUrl = defined('BASE_URL') ? BASE_URL : 'https://yeralinshop.desaroollo.site';
+
+        if (ob_get_level() > 0) { ob_clean(); }
+        header('Content-Type: application/xml; charset=utf-8');
+        header('Cache-Control: public, max-age=3600');
+        echo SeoHelper::generarSitemapXml($baseUrl, $categorias);
         exit;
     }
 }

@@ -1,7 +1,10 @@
 <IfModule mod_rewrite.c>
     Options -Multiviews
     RewriteEngine On
-    
+
+    # Servir sitemap dinámico en la raíz pública
+    RewriteRule ^sitemap\.xml$ index.php?url=tienda/sitemap [QSA,L]
+
     # Si la petición no es un archivo real y no es una carpeta real
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
