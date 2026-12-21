@@ -91,9 +91,9 @@ if (!isset($seo)) {
     <meta name="robots" content="<?= htmlspecialchars($seo['robots']) ?>">
     <link rel="canonical" href="<?= htmlspecialchars($seo['canonical']) ?>">
 
-    <?php if (!empty($empresa['logo'])): ?>
-        <link rel="icon" href="<?= BASE_URL ?>/<?= htmlspecialchars(ltrim((string) $empresa['logo'], '/')) ?>">
-    <?php endif; ?>
+    <link rel="icon" type="image/x-icon" href="<?= htmlspecialchars($seo['favicon_ico'] ?? (BASE_URL . '/favicon.ico')) ?>">
+    <link rel="icon" type="image/png" sizes="192x192" href="<?= htmlspecialchars($seo['favicon'] ?? (BASE_URL . '/favicon.png')) ?>">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= htmlspecialchars($seo['apple_touch_icon'] ?? (BASE_URL . '/apple-touch-icon.png')) ?>">
 
     <!-- Open Graph / WhatsApp / Redes Sociales -->
     <meta property="og:type" content="<?= htmlspecialchars($seo['og']['type']) ?>">
@@ -191,14 +191,10 @@ if (!isset($seo)) {
             <!-- Logo Marca -->
             <a href="<?= BASE_URL ?>/tienda" class="flex items-center gap-2 group min-w-0 flex-1">
                 <?php
-                    $logoRel = !empty($empresa['logo']) ? ltrim((string) $empresa['logo'], '/') : '';
-                    $logoBase = $logoRel !== '' ? basename($logoRel) : '';
-                    if ($logoRel !== '' && !is_file($publicBaseDir . '/' . $logoRel) && is_file($publicBaseDir . '/uploads/logos/' . $logoBase)) {
-                        $logoRel = 'uploads/logos/' . $logoBase;
-                    }
+                    $logoRel = SeoHelper::resolverLogoPublico($empresa ?? [], $publicBaseDir);
                 ?>
                 <?php if ($logoRel !== ''): ?>
-                    <img src="<?= BASE_URL ?>/<?= htmlspecialchars($logoRel) ?>" alt="Logo" onerror="this.style.display='none'" class="h-8 sm:h-10 w-auto object-contain flex-shrink-0">
+                    <img src="<?= BASE_URL ?>/<?= htmlspecialchars($logoRel) ?>" alt="Logo <?= htmlspecialchars($empresa['nombre'] ?? 'Yeralin Shop') ?>" onerror="this.style.display='none'" class="h-8 sm:h-10 w-auto object-contain rounded-lg flex-shrink-0">
                 <?php else: ?>
                     <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-slate-900 flex items-center justify-center text-[#c267de] shadow-md flex-shrink-0">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">

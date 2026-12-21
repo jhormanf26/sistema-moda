@@ -67,13 +67,14 @@ class SeoHelper
             $canonical = $base . '/';
         }
 
+        $publicDir = dirname(__DIR__, 2) . '/public';
         $ogImage = $base . '/img/hero-beauty-bg.jpg';
-        if (!empty($empresa['logo']) && !is_file(dirname(__DIR__, 2) . '/public/img/hero-beauty-bg.jpg')) {
-            $ogImage = $base . '/' . ltrim((string) $empresa['logo'], '/');
+        if (!is_file($publicDir . '/img/hero-beauty-bg.jpg')) {
+            $ogImage = $base . '/' . self::resolverLogoPublico($empresa, $publicDir);
         }
-        $logoUrl = !empty($empresa['logo'])
-            ? $base . '/' . ltrim((string) $empresa['logo'], '/')
-            : $ogImage;
+        $logoUrl = $base . '/' . self::resolverLogoPublico($empresa, $publicDir);
+        $faviconRel = is_file($publicDir . '/favicon.png') ? 'favicon.png' : self::resolverLogoPublico($empresa, $publicDir);
+        $faviconUrl = $base . '/' . $faviconRel;
 
         $schema = self::construirJsonLd(
             $base,
@@ -97,6 +98,9 @@ class SeoHelper
             'robots' => $robots,
             'site_name' => $nombreTitle,
             'alias' => $aliasCompacto,
+            'favicon' => $faviconUrl,
+            'favicon_ico' => $base . '/favicon.ico',
+            'apple_touch_icon' => $base . '/apple-touch-icon.png',
             'categoria_actual' => $categoriaActual,
             'og' => [
                 'type' => 'website',
@@ -295,5 +299,37 @@ class SeoHelper
             '@context' => 'https://schema.org',
             '@graph' => $graph,
         ];
+    }
+
+    /**
+     * Resuelve una ruta relativa existente dentro de public/ para el logo de la tienda,
+     * aplicando respaldo automático si la ruta guardada en BD ya no existe en disco.
+     *
+     * @param array       $empresa   Datos de la empresa con clave opcional 'logo'.
+     * @param string|null $publicDir Ruta física al directorio public/.
+     * @return string Ruta relativa válida respecto a public/.
+     */
+    public static function resolverLogoPublico(array $empresa, ?string $publicDir = null): string
+    {
+        $dir = rtrim(str_replace('\\', '/', $publicDir ?? (dirname(__DIR__, 2) . '/public')), '/');
+        $logoRel = !empty($empresa['logo']) ? ltrim(str_replace('\\', '/', (string) $empresa['logo']), '/') : '';
+
+        if ($logoRel !== '') {
+            if (is_file($dir . '/' . $logoRel)) {
+                return $logoRel;
+            }
+            $baseName = basename($logoRel);
+            if ($baseName !== '' && is_file($dir . '/uploads/logos/' . $baseName)) {
+                return 'uploads/logos/' . $baseName;
+            }
+            if ($baseName !== '' && is_file($dir . '/img/' . $baseName)) {
+                return 'img/' . $baseName;
+            }
+        }
+
+        if (is_file($dir . '/img/logo_1790041711.jpeg')) {
+            return 'img/logo_1790041711.jpeg';
+        }
+        return 'favicon.png';
     }
 }

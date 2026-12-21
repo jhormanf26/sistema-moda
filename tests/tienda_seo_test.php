@@ -134,5 +134,41 @@ if (!is_file($gscFile) || trim((string) file_get_contents($gscFile)) !== 'google
     exit(1);
 }
 
+// 6. Verificar favicons válidos (cuadrados >= 48x48) para icono de marca en Google Search
+$faviconIco = $root . '/public/favicon.ico';
+$faviconPng = $root . '/public/favicon.png';
+$appleTouch = $root . '/public/apple-touch-icon.png';
+
+if (!is_file($faviconIco) || substr((string) file_get_contents($faviconIco), 0, 4) !== "\x00\x00\x01\x00") {
+    echo "FAIL: Debe existir un public/favicon.ico válido.\n";
+    exit(1);
+}
+
+$pngInfo = @getimagesize($faviconPng);
+if (!$pngInfo || $pngInfo[0] < 48 || $pngInfo[0] !== $pngInfo[1]) {
+    echo "FAIL: public/favicon.png debe ser cuadrado y de al menos 48x48 px.\n";
+    exit(1);
+}
+
+$appleInfo = @getimagesize($appleTouch);
+if (!$appleInfo || $appleInfo[0] < 120 || $appleInfo[0] !== $appleInfo[1]) {
+    echo "FAIL: public/apple-touch-icon.png debe ser cuadrado y de al menos 120x120 px.\n";
+    exit(1);
+}
+
+// Si empresa['logo'] apunta a una ruta inexistente en disco, SeoHelper debe usar el fallback real (no un 404/302)
+$empresaLogoRoto = $empresa;
+$empresaLogoRoto['logo'] = 'img/logo_inexistente_999.jpeg';
+$seoFallback = SeoHelper::construirMetaTienda($empresaLogoRoto, $categorias, $productos, $sucursales, null, null, 'https://yeralinshop.desaroollo.site');
+if (strpos((string) ($seoFallback['favicon'] ?? ''), 'favicon.png') === false) {
+    echo "FAIL: Si empresa['logo'] no existe en disco, SeoHelper debe usar favicon.png como respaldo estable.\n";
+    exit(1);
+}
+
+if (strpos($viewSrc, 'favicon.ico') === false || strpos($viewSrc, 'apple-touch-icon.png') === false) {
+    echo "FAIL: app/views/tienda/index.php debe declarar favicon.ico y apple-touch-icon.png.\n";
+    exit(1);
+}
+
 echo "SUCCESS: Configuración SEO técnica, metadatos, sitemap y Schema.org validados correctamente.\n";
 exit(0);
