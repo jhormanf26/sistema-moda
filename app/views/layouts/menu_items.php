@@ -5,6 +5,15 @@ $current_url = $_SERVER['REQUEST_URI'] ?? '';
 if (!class_exists('License')) {
     require_once '../app/core/License.php';
 }
+if (!class_exists('Preventa')) {
+    require_once '../app/models/Preventa.php';
+}
+$_preventasPendientes = 0;
+try {
+    $_preventasPendientes = (new Preventa())->contarPendientes();
+} catch (Throwable $e) {
+    $_preventasPendientes = 0;
+}
 $_licValida = License::isValid();
 $_licInfo   = License::getInfo();
 $_licDiasRestantes = null;
@@ -50,6 +59,14 @@ if ($_licInfo && isset($_licInfo['fecha_fin'])) {
     
     <li class="nav-item mb-1"><a href="<?= BASE_URL ?>/ventas" class="nav-link text-white shadow <?= strpos($current_url, '/ventas') !== false && strpos($current_url, '/ventas/historial') === false ? 'active-tpv' : '' ?>" style="background-color: var(--success);"><i class="bi bi-cart4 me-2"></i> IR A VENDER (TPV)</a></li>
     <li class="nav-item mb-1"><a href="<?= BASE_URL ?>/ventas/historial" class="nav-link <?= strpos($current_url, '/ventas/historial') !== false ? 'active' : '' ?>"><i class="bi bi-clock-history me-2"></i> Historial Ventas</a></li>
+    <li class="nav-item mb-1">
+        <a href="<?= BASE_URL ?>/preventa/index" class="nav-link d-flex justify-content-between align-items-center <?= strpos($current_url, '/preventa') !== false ? 'active' : '' ?>">
+            <span><i class="bi bi-whatsapp text-success me-2"></i> Pre-ventas Web</span>
+            <?php if ($_preventasPendientes > 0): ?>
+                <span class="badge bg-warning text-dark rounded-pill"><?= $_preventasPendientes ?></span>
+            <?php endif; ?>
+        </a>
+    </li>
     <li class="nav-item mb-1"><a href="<?= BASE_URL ?>/gasto/index" class="nav-link <?= strpos($current_url, '/gasto') !== false ? 'active' : '' ?>"><i class="bi bi-cash-coin me-2"></i> Gastos / Salidas</a></li>
     <li class="nav-item mb-3"><a href="<?= BASE_URL ?>/caja/index" class="nav-link <?= strpos($current_url, '/caja') !== false ? 'active' : '' ?>" style="color: #ffb4a6;"><i class="bi bi-wallet2 me-2"></i> Cerrar Caja</a></li>
 

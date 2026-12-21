@@ -26,6 +26,8 @@ class SystemBackupService
         'compra_detalles',
         'ventas',
         'venta_detalles',
+        'preventas',
+        'preventa_detalles',
         'kardex',
         'gastos',
     ];

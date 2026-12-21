@@ -1,10 +1,19 @@
 <?php
-require_once '../app/core/Database.php';
+require_once __DIR__ . '/../core/Database.php';
 
 class Cliente {
     private $conn;
 
-    public function __construct() {
+    /**
+     * Inicializa el modelo de clientes con conexión PDO opcional.
+     *
+     * @param PDO|null $conn Conexión PDO opcional.
+     */
+    public function __construct(?PDO $conn = null) {
+        if ($conn !== null) {
+            $this->conn = $conn;
+            return;
+        }
         $db = new Database();
         $this->conn = $db->getConnection();
     }
@@ -38,6 +47,20 @@ class Cliente {
             ':mail' => $datos['correo'],
             ':dir' => $datos['direccion']
         ]);
+    }
+
+    /**
+     * Registra un cliente nuevo y retorna su ID recién creado.
+     *
+     * @param array $datos Datos del cliente (nombre, documento, telefono, correo, direccion).
+     * @return int|null ID del cliente registrado o null si falla.
+     */
+    public function registrarYRetornarId(array $datos): ?int {
+        if ($this->registrar($datos)) {
+            $id = (int) $this->conn->lastInsertId();
+            return $id > 0 ? $id : null;
+        }
+        return null;
     }
 
     public function actualizar($id, $datos) {

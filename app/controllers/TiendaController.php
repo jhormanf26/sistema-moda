@@ -117,4 +117,83 @@ class TiendaController {
         echo SeoHelper::generarSitemapXml($baseUrl, $categorias);
         exit;
     }
+
+    /**
+     * Registra una pre-venta en estado pendiente sin asignarla a ningún cliente cuando
+     * el visitante pulsa "Enviar Pedido por WhatsApp" en la tienda pública.
+     *
+     * @return void
+     */
+    public function registrarPreventa(): void {
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['status' => false, 'message' => 'Método no permitido.']);
+            return;
+        }
+
+        $payload = json_decode((string) file_get_contents('php://input'), true);
+        if (!is_array($payload) || empty($payload['items']) || !is_array($payload['items'])) {
+            echo json_encode(['status' => false, 'message' => 'Carrito vacío.']);
+            return;
+        }
+
+        require_once '../app/models/Preventa.php';
+        $productoModel = new Producto();
+        $comboModel = new Combo();
+        $itemsSanitizados = [];
+
+        foreach ($payload['items'] as $raw) {
+            $cant = (int) ($raw['cantidad'] ?? 0);
+            if ($cant <= 0) {
+                continue;
+            }
+            $esCombo = !empty($raw['esCombo']) || !empty($raw['es_combo']);
+            $idItem = (int) ($raw['id'] ?? 0);
+
+            if ($esCombo && $idItem > 0) {
+                $combo = $comboModel->obtenerPorId($idItem);
+                if ($combo) {
+                    $itemsSanitizados[] = [
+                        'combo_id' => (int) $combo['id'],
+                        'es_combo' => 1,
+                        'nombre' => (string) ($raw['nombre'] ?? $combo['nombre']),
+                        'cantidad' => $cant,
+                        'precio' => (float) $combo['precio'],
+                    ];
+                }
+                continue;
+            }
+
+            if ($idItem > 0) {
+                $prod = $productoModel->obtenerDetalleTienda($idItem);
+                if ($prod) {
+                    $itemsSanitizados[] = [
+                        'producto_id' => (int) $prod['id'],
+                        'variante_id' => !empty($raw['variante_id']) ? (int) $raw['variante_id'] : null,
+                        'es_combo' => 0,
+                        'nombre' => (string) ($raw['nombre'] ?? $prod['nombre']),
+                        'cantidad' => $cant,
+                        'precio' => (float) $prod['precio_venta'],
+                    ];
+                }
+            }
+        }
+
+        if (empty($itemsSanitizados)) {
+            echo json_encode(['status' => false, 'message' => 'No se encontraron productos válidos.']);
+            return;
+        }
+
+        try {
+            $preventaModel = new Preventa();
+            $res = $preventaModel->registrar($itemsSanitizados, 1, 'Pedido enviado por WhatsApp desde tienda web');
+            echo json_encode([
+                'status' => true,
+                'id_preventa' => $res['id'],
+                'codigo' => $res['codigo'],
+            ]);
+        } catch (Throwable $e) {
+            echo json_encode(['status' => false, 'message' => $e->getMessage()]);
+        }
+    }
 }

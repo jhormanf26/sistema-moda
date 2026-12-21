@@ -1,11 +1,20 @@
 <?php
 // app/models/Venta.php
-require_once '../app/core/Database.php';
+require_once __DIR__ . '/../core/Database.php';
 
 class Venta {
     private $conn;
 
-    public function __construct() {
+    /**
+     * Inicializa el modelo de ventas con la conexión PDO dada o la por defecto.
+     *
+     * @param PDO|null $conn Conexión PDO opcional para reutilización transaccional o pruebas.
+     */
+    public function __construct(?PDO $conn = null) {
+        if ($conn !== null) {
+            $this->conn = $conn;
+            return;
+        }
         $database = new Database();
         $this->conn = $database->getConnection();
     }
@@ -17,7 +26,7 @@ class Venta {
 
             // A. Insertar Venta
             $sql = "INSERT INTO ventas (usuario_id, cliente_id, total, fecha, estado, sucursal_id, forma_pago) 
-                    VALUES (:user, :cli, :total, NOW(), 'completada', :suc, :pago)";
+                    VALUES (:user, :cli, :total, CURRENT_TIMESTAMP, 'completada', :suc, :pago)";
             $stmt = $this->conn->prepare($sql);
             $stmt->execute([
                 ':user' => $usuario_id, 
@@ -37,7 +46,7 @@ class Venta {
 
             // Consulta para el Kardex (SALIDA)
             $sqlKardex = "INSERT INTO kardex (variante_id, tipo, cantidad, descripcion, usuario_id, fecha, sucursal_id) 
-                          VALUES (:vid, 'salida', :cant, :desc, :uid, NOW(), :sid)";
+                          VALUES (:vid, 'salida', :cant, :desc, :uid, CURRENT_TIMESTAMP, :sid)";
             $stmtKardex = $this->conn->prepare($sqlKardex);
 
             // B. Procesar Items
@@ -163,7 +172,7 @@ class Venta {
 
             // Consulta para el Kardex (ENTRADA por Devolución)
             $sqlKardex = "INSERT INTO kardex (variante_id, tipo, cantidad, descripcion, usuario_id, fecha, sucursal_id) 
-                          VALUES (:vid, 'entrada', :cant, :desc, :uid, NOW(), :sid)";
+                          VALUES (:vid, 'entrada', :cant, :desc, :uid, CURRENT_TIMESTAMP, :sid)";
             $stmtKardex = $this->conn->prepare($sqlKardex);
 
             foreach ($detalles as $item) {
@@ -188,7 +197,7 @@ class Venta {
             $sqlUpdate = "UPDATE ventas SET 
                           estado = 'anulada', 
                           motivo_anulacion = :motivo, 
-                          fecha_anulacion = NOW(), 
+                          fecha_anulacion = CURRENT_TIMESTAMP, 
                           usuario_anulacion_id = :uid 
                           WHERE id = :id";
                           

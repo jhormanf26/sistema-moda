@@ -1089,6 +1089,13 @@ if (!isset($seo)) {
             mensaje += `\n*TOTAL:* ${MONEDA} ${formatCOP(total)}\n\n`;
             mensaje += `Por favor confirmen disponibilidad y métodos de entrega. ¡Gracias!`;
 
+            fetch(`${BASE_URL_APP}/tienda/registrarPreventa`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ items: carrito }),
+                keepalive: true
+            }).catch(() => {});
+
             const url = `https://api.whatsapp.com/send?phone=${TELEFONO_WHATSAPP}&text=${encodeURIComponent(mensaje)}`;
             window.open(url, '_blank');
         }

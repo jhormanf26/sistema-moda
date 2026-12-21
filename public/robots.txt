@@ -4,6 +4,7 @@ Allow: /tienda
 Disallow: /auth/
 Disallow: /home/
 Disallow: /ventas/
+Disallow: /preventa/
 Disallow: /caja/
 Disallow: /producto/
 Disallow: /categoria/
